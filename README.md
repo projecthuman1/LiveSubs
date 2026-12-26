@@ -4,6 +4,8 @@
 
 # LiveSubs
 
+Made by **projecthuman1** &nbsp;·&nbsp; <a href="https://ko-fi.com/projectandbunny" title="Support projecthuman1 on Ko-fi">❤️ Support</a>
+
 **Live translated subtitles for anything that plays on your Windows PC**
 
 [![Newest version](https://img.shields.io/github/v/release/projecthuman1/LiveSubs?label=version&color=6246E2)](https://github.com/projecthuman1/LiveSubs/releases/latest)
