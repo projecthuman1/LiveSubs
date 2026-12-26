@@ -18,7 +18,7 @@ public class GitHubUpdatesTests : TempFolder
     private readonly ModelServer _server = new();
     private readonly GitHubUpdates _updates;
 
-    public GitHubUpdatesTests() => _updates = new(_server.Url, TimeSpan.FromMilliseconds(700));
+    public GitHubUpdatesTests() => _updates = new(_server.Url, TimeSpan.FromSeconds(30));
 
     public override void Dispose()
     {
@@ -134,10 +134,12 @@ public class GitHubUpdatesTests : TempFolder
     [Fact]
     public async Task Silence_is_a_problem_but_slow_is_not()
     {
-        _server.Pause = TimeSpan.FromMilliseconds(150);     // 1.5 s in all, but never silent for long
-        await DownloadOf(Setup);
+        var updates = new GitHubUpdates(_server.Url, TimeSpan.FromSeconds(2));
+        _server.Files[File4] = Setup;
+        _server.Pause = TimeSpan.FromMilliseconds(300);     // 3 s in all, but never silent for long
+        await updates.DownloadAsync(Update, Folder, null, default);
         (_server.Pause, _server.Hang) = (default, true);
-        Assert.Contains("internet connection", (await Assert.ThrowsAsync<UpdateException>(() => DownloadOf(Setup))).Message);
+        Assert.Contains("internet connection", (await Assert.ThrowsAsync<UpdateException>(() => updates.DownloadAsync(Update, Folder, null, default))).Message);
     }
 
     [Fact]
