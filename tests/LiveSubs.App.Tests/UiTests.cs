@@ -138,6 +138,18 @@ public partial class UiTests
     });
 
     [Fact]
+    public Task Who_made_it_is_readable_on_every_background() => OnUi(() =>
+    {
+        // White and the green and cyan of contrast looks stand on black, so the gradient is light; black text stands on white.
+        foreach (var (text, light) in new[] { (Colors.White, true), (Colors.Lime, true), (Colors.Cyan, true), (Colors.Yellow, true), (Colors.Black, false) })
+        {
+            var brush = (LinearGradientBrush)new MadeBy { Foreground = new SolidColorBrush(text) }.Maker.Foreground;
+            Assert.All(brush.GradientStops, s => Assert.Equal(light, 0.299 * s.Color.R + 0.587 * s.Color.G + 0.114 * s.Color.B > 128));
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task The_heart_opens_the_page_for_support() => OnUi(async () =>
     {
         var opened = new List<string>();

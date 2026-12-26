@@ -130,6 +130,16 @@ public partial class UiTests
         window.Close();
         await shell.DisposeAsync();
 
+        // So that the pictures do not tell when and where they were made. Changing the look makes the rows anew, with the real time.
+        void MadeUpTime()
+        {
+            var evening = new Queue<string>(["20:41:03", "20:41:06", "20:41:09", "20:41:12", "20:41:14", "20:41:17", "20:41:21"]);
+            foreach (var clock in All<TextBlock>(window.History.Lines).Where(t => TimeOnly.TryParseExact(t.Text, "HH:mm:ss", out _)).OrderBy(t => t.TranslatePoint(default, window).Y))
+                clock.Text = evening.Dequeue();
+            Assert.Empty(evening);
+            window.UpdateLayout();
+        }
+
         async Task Both(string name, FrameworkElement page)
         {
             foreach (var dark in new[] { false, true })
@@ -138,6 +148,7 @@ public partial class UiTests
                 window.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
 #pragma warning restore WPF0001
                 await Task.Delay(400);
+                if (page == window.MainPage) MadeUpTime();
                 Save($"{name}-{(dark ? "dark" : "light")}.png", InWindow(page, new(window.ActualWidth, window.ActualHeight), dark));
             }
         }
