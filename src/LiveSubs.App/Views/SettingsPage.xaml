@@ -222,6 +222,7 @@
                 <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" />
               </StackPanel>
             </StackPanel>
+            <c:MadeBy HorizontalAlignment="Left" Margin="-2,12,0,0" />
             <TextBlock Style="{StaticResource Body}" Margin="0,14,0,0" Text="Live subtitles in your language for everything this PC plays. Free, no account, and nothing you hear or read is sent anywhere." />
             <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,18,0,6" Text="Made possible by" />
             <ItemsControl ItemsSource="{x:Static vm:Credits.All}" Focusable="False">

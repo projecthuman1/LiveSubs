@@ -1,0 +1,16 @@
+<UserControl x:Class="LiveSubs.App.Controls.MadeBy"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Segoe Script, Ink Free, Segoe Print, Segoe UI" FontSize="14" FontWeight="Bold">
+  <StackPanel Orientation="Horizontal">
+    <TextBlock x:Name="Maker" Text="Made by projecthuman1" VerticalAlignment="Center" Padding="2,0,3,0" />
+    <Button x:Name="Support" Style="{StaticResource SubtleButton}" FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=UserControl}}" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+            MinHeight="28" Padding="8,0" Margin="6,0,0,0" Cursor="Hand" Click="Support_Click" ToolTip="Support projecthuman1 on Ko-fi" AutomationProperties.Name="Support projecthuman1 on Ko-fi">
+      <StackPanel x:Name="SupportParts" Orientation="Horizontal">
+        <Path x:Name="Heart" Width="16" Height="14.5" Stretch="Uniform" VerticalAlignment="Center" Margin="0,1,7,0"
+              Data="M 50,90 C 20,66 4,50 4,29 C 4,14 15,4 28,4 C 37,4 45,9 50,17 C 55,9 63,4 72,4 C 85,4 96,14 96,29 C 96,50 80,66 50,90 Z" />
+        <TextBlock x:Name="SupportText" Text="Support" VerticalAlignment="Center" Padding="0,0,3,0" />
+      </StackPanel>
+    </Button>
+  </StackPanel>
+</UserControl>

@@ -28,6 +28,7 @@
         <TextBlock Text="From" Style="{StaticResource Quiet}" Margin="1,0,0,5" />
         <TextBlock Text="To" Grid.Column="2" Style="{StaticResource Quiet}" Margin="1,0,0,5" />
         <TextBlock Text="Listen to" Grid.Column="4" Style="{StaticResource Quiet}" Margin="1,0,0,5" />
+        <c:MadeBy x:Name="MadeBy" Grid.Column="4" Grid.ColumnSpan="3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="64,-6,0,0" />
 
         <c:SearchPicker Grid.Row="1" Label="From" ButtonHeight="40" Items="{Binding FromChoices}" SelectedKey="{Binding From}" />
         <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource IconButton}" Margin="4,0" Content="&#xE8AB;" Command="{Binding SwapCommand}" IsEnabled="{Binding CanSwap}"

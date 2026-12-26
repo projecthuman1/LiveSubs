@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
+using LiveSubs.App.Controls;
 using LiveSubs.App.Overlay;
 using LiveSubs.App.Services;
 using LiveSubs.Core;
@@ -143,7 +144,7 @@ public partial class UiTests
     });
 
     [PagePicturesFact]
-    public Task Page_the_small_things() => OnUi(() =>
+    public Task Page_the_small_things() => OnUi(async () =>
     {
         var icon = BitmapDecoder.Create(new Uri("pack://application:,,,/LiveSubs;component/Assets/LiveSubs.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.MaxBy(f => f.PixelWidth)!;
         Save("icon.png", icon);
@@ -153,7 +154,19 @@ public partial class UiTests
             Scenes.Text(draw, "\uE896", new(26, 17), 21, Brushes.White, "Segoe Fluent Icons, Segoe MDL2 Assets");
             Scenes.Text(draw, "Download for Windows", new(60, 15), 18.5, Brushes.White, "Segoe UI Semibold");
         }));
-        return Task.CompletedTask;
+        // The same as in the program, only bigger, and in colours for a light and a dark page.
+        static Brush Colours(params string[] colors) => new LinearGradientBrush(new GradientStopCollection(colors.Select((c, i) => new GradientStop((Color)ColorConverter.ConvertFromString(c), i / (colors.Length - 1.0)))), 0);
+        var madeBy = new MadeBy { FontSize = 19 };
+        (madeBy.Heart.Width, madeBy.Heart.Height) = (22, 20);
+        madeBy.Maker.Foreground = Colours("#3B82F6", "#8B5CF6", "#EC4899");
+        madeBy.Heart.Fill = Colours("#FF4F86", "#F23A4F");
+        madeBy.SupportText.Foreground = Colours("#EC4080", "#EA6A2A");
+        var window = new Window { Content = madeBy, Width = 600, Height = 120 };
+        ShowAway(window);
+        await Idle();
+        Save("made-by.png", Part(madeBy.Maker));
+        Save("support.png", Part(madeBy.SupportParts));
+        window.Close();
     });
 
     // ---------- Putting pictures together ----------
@@ -173,6 +186,13 @@ public partial class UiTests
         var picture = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         picture.Render(visual);
         return picture;
+    }
+
+    private static RenderTargetBitmap Part(FrameworkElement part)
+    {
+        double width = Math.Ceiling(part.ActualWidth), height = Math.Ceiling(part.ActualHeight);
+        var at = VisualTreeHelper.GetOffset(part);
+        return Draw(width, height, 3, draw => draw.DrawRectangle(new VisualBrush(part) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new(at.X, at.Y, width, height) }, null, new(0, 0, width, height)));
     }
 
     /// <summary>A film with something on top, with round corners.</summary>

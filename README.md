@@ -4,7 +4,9 @@
 
 # LiveSubs
 
-Made by **projecthuman1** &nbsp;·&nbsp; <a href="https://ko-fi.com/projectandbunny" title="Support projecthuman1 on Ko-fi">❤️ Support</a>
+<a href="https://github.com/projecthuman1"><img src="docs/pictures/made-by.png" height="31" alt="Made by projecthuman1"></a>
+&nbsp;&nbsp;
+<a href="https://ko-fi.com/projectandbunny" title="Support projecthuman1 on Ko-fi"><img src="docs/pictures/support.png" height="31" alt="❤️ Support"></a>
 
 **Live translated subtitles for anything that plays on your Windows PC**
 

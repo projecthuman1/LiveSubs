@@ -138,6 +138,39 @@ public partial class UiTests
     });
 
     [Fact]
+    public Task The_heart_opens_the_page_for_support() => OnUi(async () =>
+    {
+        var opened = new List<string>();
+        var usual = Links.Opener;
+        Links.Opener = opened.Add;
+        var window = new MainWindow(NewShell(new FakeParts(), new FakeHistory())) { Width = 860 };
+        try
+        {
+            ShowAway(window);
+            await Idle();
+            window.MadeBy.Support.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(["https://ko-fi.com/projectandbunny"], opened);
+            // Whole and beside "Listen to", also in the smallest window.
+            var label = Find<TextBlock>(window.MainPage, t => t.Text == "Listen to");
+            double Edge(FrameworkElement e, double x) => e.TranslatePoint(new(x, 0), window.MainPage).X;
+            Assert.True(Edge(window.MadeBy, 0) > Edge(label, 60));
+            Assert.True(window.MadeBy.ActualWidth >= window.MadeBy.DesiredSize.Width - window.MadeBy.Margin.Left);
+            Render(window.MainPage, "made-by-small");
+
+            window.SettingsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Idle();
+            var settings = (FrameworkElement)window.SettingsHost.Content;
+            var about = Find<MadeBy>(settings, _ => true);
+            about.BringIntoView();
+            await Task.Delay(100);
+            about.Support.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(2, opened.Count);
+            Render(settings, "made-by-about");
+        }
+        finally { Links.Opener = usual; window.Close(); }
+    });
+
+    [Fact]
     public Task Settings_open_and_close_with_escape() => OnUi(async () =>
     {
         var shell = NewShell(new FakeParts(), new FakeHistory());

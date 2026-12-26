@@ -49,10 +49,10 @@ public partial class SettingsPage : UserControl
         var folder = _settings.ModelFolder;
         try { Directory.CreateDirectory(folder); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Log.Error("No model folder", x); }
-        Open(folder);
+        Links.Open(folder);
     }
 
-    private void OpenLog_Click(object sender, RoutedEventArgs e) => Open(Log.File);
+    private void OpenLog_Click(object sender, RoutedEventArgs e) => Links.Open(Log.File);
 
     private async void DeleteAll_Click(object sender, RoutedEventArgs e)
     {
@@ -60,11 +60,5 @@ public partial class SettingsPage : UserControl
             await _history.DeleteAllAsync();
     }
 
-    private void Link_RequestNavigate(object sender, RequestNavigateEventArgs e) => Open(e.Uri.AbsoluteUri);
-
-    private static void Open(string target)
-    {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception x) when (x is Win32Exception or FileNotFoundException) { Log.Error("Could not open " + target, x); }
-    }
+    private void Link_RequestNavigate(object sender, RequestNavigateEventArgs e) => Links.Open(e.Uri.AbsoluteUri);
 }
