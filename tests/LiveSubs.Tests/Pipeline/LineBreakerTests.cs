@@ -71,7 +71,8 @@ public class LineBreakerTests
                     bool rolled = drawn.Count == maxLines && next.SkipLast(2).SequenceEqual(drawn.Skip(1).SkipLast(1));
                     Assert.True(same || rolled, $"{string.Join('|', drawn)} -> {string.Join('|', next)}");
                 }
-                if (next.Count > 1) Assert.Contains(' ', next[^1]); // no word alone on a new line
+                // No word goes to another line, not even to give a new one company.
+                if (maxLines > 1 && drawn.Count > 0) Assert.StartsWith(drawn[^1], next[next[0].StartsWith(drawn[0], StringComparison.Ordinal) ? drawn.Count - 1 : drawn.Count - 2]);
                 drawn = next;
             }
         }
@@ -89,6 +90,40 @@ public class LineBreakerTests
     {
         IReadOnlyList<string> drawn = ["I wanted to come over", "yesterday but the tray"];
         Assert.Equal("I wanted to come over", Break("I wanted to come over yesterday but the train was late", drawn: drawn)[0]);
+    }
+
+    [Fact]
+    public void Lines_begin_with_the_same_words_when_others_change()
+    {
+        IReadOnlyList<string> drawn = ["This has been a success at", "600 places where"];
+        var next = Break("It has been a big success at 600 places where soldiers", drawn: drawn);
+        Assert.Equal(["It has been a big success at", "600 places where soldiers"], next);
+        // One more word than there is room for: then the lines are made anew.
+        Assert.All(Break("It has already been an unexpectedly big success at 600 places where", drawn: drawn), l => Assert.True(l.Length <= 42));
+        // The only line stays the first one.
+        Assert.StartsWith("But the train was late again", Break("But the train was late again and nobody told us anything", 30, drawn: ["And the train was late again"])[0]);
+    }
+
+    [Fact]
+    public void Lines_that_scrolled_begin_with_the_same_words_when_others_change()
+    {
+        IReadOnlyList<string> drawn = ["rules for trains will start next year in", "April"];
+        Assert.Equal(["rules for trains will start next year,", "from April"],
+            Break("The government said on Monday that the rules for trains will start next year, from April", drawn: drawn));
+    }
+
+    [Fact]
+    public void A_word_does_not_come_down_when_the_one_after_it_goes()
+    {
+        IReadOnlyList<string> drawn = ["I was told yesterday that the old man", "really went home by train"];
+        Assert.Equal(["He was told yesterday that the old man", "went home by train"], Break("He was told yesterday that the old man went home by train", drawn: drawn));
+    }
+
+    [Fact]
+    public void Words_after_a_corrected_one_stay_in_their_line_too()
+    {
+        IReadOnlyList<string> drawn = ["Nobody knows what he did all this time", "he went to school yesterday, with his"];
+        Assert.Equal("he walked to school yesterday, with his", Break("Nobody knows what he did all this time he walked to school yesterday, with his brother and sister", drawn: drawn)[0]);
     }
 
     [Fact]

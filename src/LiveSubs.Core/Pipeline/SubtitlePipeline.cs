@@ -46,7 +46,7 @@ public sealed class SubtitlePipeline : IAsyncDisposable
         if (translator is null && !options.SameLanguage) throw new ArgumentNullException(nameof(translator));
         (_source, _segmenter, _translator, _options, _speakers) = (source, segmenter, translator, options, speakers);
         _planner = new TranslationPlanner(options, line => Raise(LineChanged, line), text => Raise(Problem, text),
-            () => Raise(TranslationIsBack), (sentence, speaker) => Raise(SpeakerFound, (sentence, speaker)));
+            () => Raise(TranslationIsBack), (sentence, speaker) => Raise(SpeakerFound, (sentence, speaker)), () => translator?.GoesOn == true);
     }
 
     /// <summary>Raised in order from one background thread. Every sentence gives exactly one line with IsFinal, and

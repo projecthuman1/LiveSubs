@@ -75,7 +75,7 @@ public class PlannerTests
         var Next = DraftByDraft();
         Assert.Equal("one two", Next("a b", "one two three four", 0));
         Assert.Equal("one two", Next("a b c d", "uno dos tres cuatro", 1000));
-        Assert.Equal("eins zwei", Next("a b c d e", "eins zwei drei vier", 2000)); // three words behind the original
+        Assert.Equal("eins zwei", Next("a b c d e", "eins zwei drei vier fünf", 2000)); // three words behind the original
         Assert.Equal("eins zwei", Next("a b c d e f g", "un deux trois quatre", 3000));
         Assert.Equal("eins zwei", Next("a b c d e f g h", "eins zwei drei", 4000)); // the same words again
     }
@@ -90,7 +90,7 @@ public class PlannerTests
         Next = DraftByDraft();
         Assert.Equal("and we have a problem", Next("a", "and we have a problem in there", 0));
         Assert.Equal("and we have a problem", Next("a b", "But at one point we have trouble", 1000));
-        Assert.Equal("But at that point we have", Next("a b c", "But at that point we have a problem", 2000));
+        Assert.Equal("But at that point we have", Next("a b c", "But at that point we have a problem now", 2000));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class PlannerTests
     {
         var Next = DraftByDraft();
         Assert.Equal("A B", Next("a b c d", "A B C D", 0));
-        Assert.Equal("A B C D E F G H", Next("a b c d e f g h i j", "A B C D E F G H I J", 4000));
+        Assert.Equal("A B C D E F G", Next("a b c d e f g h i j", "A B C D E F G H I J", 4000));
         Assert.Equal("A B C D E F G H I J", Next("a b c d e f g h i j k l", "A B C D E F G H I J K L", 4700)); // often again: two have to agree
     }
 
@@ -112,6 +112,87 @@ public class PlannerTests
             p.Done(p.Next(Ms(at), out _)!, translation, false);
             return _lines[^1].Translation;
         };
+    }
+
+    [Fact]
+    public void The_translator_goes_on_from_the_words_on_screen()
+    {
+        var p = new TranslationPlanner(new PipelineOptions { From = "de", To = "en" }, _lines.Add, _problems.Add, translatorGoesOn: () => true);
+        int at = 0;
+        (string Keep, string Shown) Next(string source, string translation, bool final = false)
+        {
+            p.Caption(final ? Final(1, source) : Draft(1, source));
+            var job = p.Next(Ms(at += 1000), out _)!;
+            p.Done(job, translation, false);
+            return (job.Request.Keep, _lines[^1].Translation);
+        }
+        Assert.Equal(("", "I think that the big"), Next("a b c d", "I think that the big house is"));
+        Assert.Equal(("I think", "I think that the big horse"), Next("a b c d e f", "I think that the big horse is in the"));                 // new words at once
+        Assert.Equal(("I think that", "I think that the big horse"), Next("a b c d e f g", "I think that the small horse is not in"));            // others need a second draft
+        Assert.Equal(("I think that", "I think that the small horse is not in"), Next("a b c d e f x h", "I think that the small horse is not in the house"));
+        Assert.Equal(("", "I think that the small horse is not in"), Next("a B y d e f x h", "Something else"));                             // the original is another one now
+        Assert.Equal(("I think that the", "I think that the small horse is out."), Next("a b c d e f x h i", "I think that the small horse is out.", final: true));
+    }
+
+    [Fact]
+    public void Of_a_sentence_that_was_cut_only_the_part_that_is_left_is_kept()
+    {
+        var p = new TranslationPlanner(new PipelineOptions { From = "de", To = "en", Hidden = 1, OpenAtEnd = 1 }, _lines.Add, _problems.Add, translatorGoesOn: () => true);
+        p.Caption(Draft(1, "a b c d e f g h"));
+        p.Done(p.Next(Ms(0), out _)!, "A B C D E F G H", false);
+        p.Caption(Final(1, "a b c d"));
+        Assert.Equal("A B C", p.Next(Ms(1000), out _)!.Request.Keep);
+    }
+
+    [Fact]
+    public void After_a_cut_by_two_words_nothing_of_the_next_sentence_is_kept()
+    {
+        var p = new TranslationPlanner(new PipelineOptions { From = "de", To = "en" }, _lines.Add, _problems.Add, translatorGoesOn: () => true);
+        p.Caption(new(1, 1, "Ich komme morgen danke schön", "", false, default, default));      // a pause: all of it is shown
+        p.Done(p.Next(Ms(0), out _)!, "I'm coming tomorrow thank you very much", false);
+        Assert.Equal("I'm coming tomorrow thank you very much", _lines[^1].Translation);
+        p.Caption(Final(1, "Ich komme morgen."));
+        Assert.Equal("", p.Next(Ms(1000), out _)!.Request.Keep);
+    }
+
+    [Fact]
+    public void Nothing_is_kept_of_a_short_sentence_that_was_heard_wrongly()
+    {
+        var p = new TranslationPlanner(new PipelineOptions { From = "zh", To = "en" }, _lines.Add, _problems.Add, translatorGoesOn: () => true);
+        p.Caption(Draft(1, "不用"));
+        p.Done(p.Next(Ms(0), out _)!, "There is no need to hurry", false);
+        Assert.Equal("There is no need", _lines[^1].Translation);
+        p.Caption(Draft(1, "我们昨天去看他"));
+        Assert.Equal("", p.Next(Ms(1000), out _)!.Request.Keep);
+    }
+
+    [Fact]
+    public void A_word_on_screen_that_only_gets_longer_is_another_word()
+    {
+        var p = new TranslationPlanner(new PipelineOptions { From = "de", To = "en" }, _lines.Add, _problems.Add, translatorGoesOn: () => true);
+        p.Caption(Draft(1, "a b c d e f g"));
+        p.Done(p.Next(Ms(0), out _)!, "I think that he can come here", false);
+        Assert.Equal("I think that he can", _lines[^1].Translation);
+        p.Caption(Draft(1, "a b c d e f g h"));
+        p.Done(p.Next(Ms(1000), out _)!, "I think that he can't come to the party", false);
+        Assert.Equal("I think that he can", _lines[^1].Translation);
+    }
+
+    [Theory]
+    [InlineData("de", "en", "a b c d e f g h", true)]
+    [InlineData("ba", "en", "a b c d e f g h", false)]
+    [InlineData("auto", "en", "ქართული b c d e f g h", false)]
+    [InlineData("ja", "en", "a b c d e f g h", false)]
+    [InlineData("en", "tr", "a b c d e f g h", false)]
+    [InlineData("auto", "en", "a b c d e f g h", true)]
+    [InlineData("auto", "en", "나는 어제 b c d e f g h", false)]
+    public void Where_the_verb_comes_last_the_translator_begins_anew(string from, string to, string text, bool keeps)
+    {
+        var p = new TranslationPlanner(new PipelineOptions { From = from, To = to }, _lines.Add, _problems.Add, translatorGoesOn: () => true);
+        p.Caption(Draft(1, text));
+        p.Done(p.Next(Ms(0), out _)!, "A B C D E F G H", false);
+        p.Caption(Draft(1, text + " i j"));
+        Assert.Equal(keeps ? "A B C" : "", p.Next(Ms(1000), out _)!.Request.Keep);
     }
 
     [Fact]

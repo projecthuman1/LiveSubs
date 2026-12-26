@@ -52,6 +52,17 @@ public class EngineHostTests
     }
 
     [Fact]
+    public async Task The_run_knows_that_its_translator_goes_on()
+    {
+        foreach (var parts in new[] { new FakeParts(), new FakeParts { CanFallBack = true } })
+        {
+            await using var host = Host(parts);
+            await host.StartAsync(_settings);
+            Assert.True(parts.Runs[0].Translator!.GoesOn);
+        }
+    }
+
+    [Fact]
     public async Task Who_speaks_is_saved_also_when_it_is_known_after_the_line()
     {
         await using var host = Host();

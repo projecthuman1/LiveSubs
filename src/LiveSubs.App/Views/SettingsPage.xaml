@@ -149,6 +149,9 @@
         <c:SettingRow Title="A colour for each speaker" Details="The first person who talks has the colour of the translation, everyone else gets another one">
           <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SpeakerColours}" AutomationProperties.Name="A colour for each speaker" />
         </c:SettingRow>
+        <c:SettingRow Title="Smooth changes" Details="Words fade in and lines glide up. Off: everything changes at once">
+          <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SmoothText}" AutomationProperties.Name="Smooth changes" />
+        </c:SettingRow>
         <c:SettingRow Title="Pace" Details="How soon words appear">
           <c:SearchPicker Width="296" Label="Pace" HasSearch="False" Items="{Binding Paces}" SelectedKey="{Binding Pace}" />
         </c:SettingRow>

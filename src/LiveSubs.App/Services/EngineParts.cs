@@ -192,6 +192,7 @@ internal sealed class SharedTranslator(ITranslator inner) : ITranslator
     public string Name => inner.Name;
     /// <summary>Does nothing when it is loaded and works, and starts it again when it has broken down since.</summary>
     public Task LoadAsync(CancellationToken ct) => inner.LoadAsync(ct);
+    public bool GoesOn => inner.GoesOn;
     public bool Supports(string? from, string to) => inner.Supports(from, to);
     public Task<string> TranslateAsync(TranslationRequest r, CancellationToken ct) => inner.TranslateAsync(r, ct);
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

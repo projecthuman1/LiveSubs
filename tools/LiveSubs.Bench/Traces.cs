@@ -29,10 +29,16 @@ static class Traces
             pipeline.LineChanged += line => events.Add(new Event(clock.Elapsed.TotalSeconds, line));
             await pipeline.RunAsync(default);
             var file = Path.Combine(folder, Path.GetFileNameWithoutExtension(clip) + ".trace");
-            File.WriteAllLines(file, events.Select(e => string.Join('\t', [N(e.At), $"{e.Line.SentenceId}", $"{e.Line.Revision}", e.Line.IsFinal ? "final" : "draft",
-                N(e.Line.Start.TotalSeconds), N(e.Line.End.TotalSeconds), e.Line.Original.ReplaceLineEndings(" "), e.Line.Translation.ReplaceLineEndings(" ")])));
+            Write(file, events);
             Console.WriteLine($"{file}: {events.Count} lines, {events.Count(e => e.Line.IsFinal)} sentences");
         }
+    }
+
+    public static void Write(string file, IEnumerable<Event> events)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllLines(file, events.Select(e => string.Join('\t', [N(e.At), $"{e.Line.SentenceId}", $"{e.Line.Revision}", e.Line.IsFinal ? "final" : "draft",
+            N(e.Line.Start.TotalSeconds), N(e.Line.End.TotalSeconds), e.Line.Original.ReplaceLineEndings(" "), e.Line.Translation.ReplaceLineEndings(" ")])));
         static string N(double v) => v.ToString("0.000", CultureInfo.InvariantCulture);
     }
 

@@ -28,6 +28,13 @@ else if (args is ["speed", ..]) await SpeedTest.Run(args[1..], models, native);
 else if (args is ["run", ..]) await Run(args[1], args.ElementAtOrDefault(2) ?? "de", args.ElementAtOrDefault(3) ?? "en", args.Contains("show"), !args.Contains("nospeakers"));
 else if (args is ["trace", ..]) await Traces.Record(models, native, threads, args[1], args[2..]);
 else if (args is ["replay", ..]) Replay.Run(args[1..]);
+else if (args is ["calm", ..]) Replay.Calm(args[1..]);
+else if (args is ["steady", var texts, var first, var many, .. var ways])
+{
+    await using var translator = new LlamaTranslator(Path.Combine(native, "llama"), Path.Combine(models, "hy-mt3", "Hy-MT3-1.8B-Q4_K_M.gguf"));
+    await translator.LoadAsync(default);
+    await Steady.Run(texts, int.Parse(first), int.Parse(many), translator, ways);
+}
 else if (args is ["words", var clip, var a, var b])
 {
     // What the engine hears in one stretch, decoded at once: to tell engine mistakes from cutting mistakes.

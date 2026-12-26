@@ -29,6 +29,7 @@ public sealed class AppSettings
     public string TextColor { get; set; } = "#FFFFFF";
     public string OriginalColor { get; set; } = "#D0D0D0";
     public bool SpeakerColors { get; set; } = true;     // everybody who speaks gets a colour, the first one TextColor
+    public bool SmoothText { get; set; } = true;        // words fade and lines glide instead of jumping
     public bool HideFromRecordings { get; set; }
 
     // Position: monitor name plus fractions of that monitor, so it survives resolution changes.

@@ -112,10 +112,20 @@ Leaving out the decode in a short pause there, to save time, made the finished t
   900 ms (Steady). Drafts: latest wins, a newer draft replaces a waiting one. Finals: FIFO, never dropped, sent before drafts.
 - A translated word is shown once two drafts in a row have it in the same place, and it stays until two drafts agree on another one:
   German verbs come late, so a single draft is often wrong. The first draft of a sentence has nothing to agree with; Fast hides its
-  last 2 words, Steady its last 4. When the original is three words ahead and no two drafts agree on anything new, the newest
+  last 2 words, Steady its last 4 (one more in later drafts, or the sentence would begin later). When the original is three words ahead and no two drafts agree on anything new, the newest
   draft is shown in the same way: without this the text could stand still for 10 s on a slow PC. The same when two drafts are six
   words apart (slow PC, Whisper), or agree only on a few words where a long line stands. When the speaker pauses and all
   words are committed, the whole translation is shown.
+- A translator that can (`ITranslator.GoesOn`: Hy-MT3, by beginning its answer for it) goes on from the words on screen, except for the last 3
+  (5 in the final). New words after them are shown at once; to change some, two drafts have to agree. When the recogniser corrected an
+  earlier word, or cut the sentence, only the share of the translation up to there is kept.
+  From and to languages whose verb comes last (`Languages.VerbComesLast`: Japanese, Korean, Turkish, Hindi ...) it begins anew each time: there the end
+  of a sentence decides how its translation begins. For German the price is that a sentence that turns round at its end is sometimes worded less well.
+  Measured with `LiveSubs.Bench speed`, five German clips, 3 shifts each, against beginning anew each time (`anew=1`): translated words
+  shown and taken back 371 against 760 of about 1760, a right word on screen to stay 1.90 against 2.06 s after it was said (average 2.05 against 2.48),
+  finished translation (1.68 s) and first words (1.96 s) the same. Read speech gains most; in free speech the recogniser corrects itself more.
+  Quality, `LiveSubs.Bench steady`, 120 FLEURS sentences: chrF 67.4 against 67.7, BLEU 39.2 against 40.5. All of this is German to English only. Keeping every word on screen
+  would end the corrections, but costs 2 points of chrF and 5 of BLEU. Leaving out the newest words of the original made finals 0.16 s later.
 - Hy-MT3: user message only, temperature 0, repeat_penalty 1.05, max_tokens 200. Plain prompt:
   `Translate the following text into English. Note that you should only output the translated result without any additional explanation:\n\n{text}`
   Never add the sentences before as background: in real speech the model sometimes translated those instead.
@@ -142,6 +152,33 @@ Leaving out the decode in a short pause there, to save time, made the finished t
     own. Both parts are still corrected; the cut stays after the same number of words.
   - Everything goes away 2.5 s after speech stops, 7 s at most without news, but not before it was read.
 
+## Calm text
+What disturbs a reader is text that moves or changes while it is read. So, in this order: change less, move less, and let the rest happen softly.
+- Every line has a fixed place: from the bottom two lines for the live translation (it always begins in the upper one, a second line comes
+  under it), the original above them, then up to two lines for earlier sentences. Nothing is pushed away while somebody speaks.
+- Once sentences come in pieces they all begin at the same left edge (right edge for Arabic and Hebrew). Text that only comes complete is centred.
+- While a sentence grows, `LineBreaker` never moves a word that is drawn to another line. When earlier words change, lines still begin with the words they
+  began with, if they fit. Lines are only made anew when the text fits on one line, when most of it changed, or when a finished text then fits completely.
+- `SubtitleView` compares the words before and after (`WordMatch`; punctuation and capitals do not count). What stays is not touched.
+  New words fade in (120 ms). A corrected word fades out (100 ms) before the new one comes; words after it move aside together (200 ms), and
+  only if all go the same way, otherwise they fade as well. Nothing flies from line to line, and new letters are never drawn over old ones, whichever
+  sentence those belong to: what is new waits for letters that fade, words that move aside and lines that still glide through its place
+  (`Words_are_never_readable_over_each_other` tries that with random changes). The box stays when the next text comes to the same place.
+- A finished sentence glides up once (300 ms, slow at both ends) and the next one fades in when it is out of the way. When a third line begins,
+  the second glides up into the first in the same way.
+- Counted with `LiveSubs.Bench calm` on the clips above, for each 100 words, before and after the translator goes on from what is there: words taken back
+  20.1 and 15.8 (read already: 8.9 and 6.5), the same word pushed sideways 21.5 and 8.3, moved to another line 4.2 and 3.1. What is left comes from the
+  recogniser, which corrects itself or ends a sentence elsewhere.
+- Every movement can be sent somewhere else on the way and goes on from where it is (`Glide`), so nothing jumps when news come quickly.
+- The Movie look is drawn into a picture once for each new line, because its outlines cost too much 60 times a second. While nothing moves nothing is drawn.
+  Cost with a change every 0.4 s: 0.05-0.1 processor cores more than without movement.
+- "Smooth changes" off: everything at once, the places stay the same. Animations off in Windows: only fades.
+
+Where this comes from: in a Google study with 123 readers (CHI 2023, "Modeling and Improving Text Stability in Live Captions") captions whose
+words keep their place and fade in were liked best; Klein and Bederson (2005) found half the reading errors with a 300 ms scroll, and 500 ms
+no better; Arivazhagan et al. (2019, "Re-translation Strategies for Long Form, Simultaneous, Spoken Language Translation") let the translator
+go on from the words on screen, which is how there is less to correct at all (next to last rule under "Translation and display").
+
 ## Who is speaking
 - Nobody waits for it. `SpeakerListener` has a thread of its own with low priority; it keeps the last 30 s of sound, follows the
   captions and tells the pipeline a number: 1 for the first person heard, 2 for the next, 0 when nobody can tell. The number goes
@@ -163,8 +200,8 @@ Leaving out the decode in a short pause there, to save time, made the finished t
   about the same but takes more than twice as long, TitaNet and ERes2Net need twice the memory, CAM++ LM and CAM++ of 3D-Speaker are worse when short.
 
 ## Overlay
-- Transparent topmost window, WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, never takes focus, sized to the text. Bottom edge fixed so
-  lines grow upward. Position saved as monitor name + fractions, applied in physical pixels, clamped to a visible place.
+- Transparent topmost window, WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, never takes focus, sized to the text. Every line has a fixed
+  place in it, see "Calm text". Position saved as monitor name + fractions, applied in physical pixels, clamped to a visible place.
 - The window also has room for the 2 earlier lines above. Where the screen has none (subtitles near the top) they are left out,
   and a finished sentence keeps its place until it is read, though the next one waits 3 s at most. In the
   replays a reader at 20 chars/s still gets nearly everything there (4 of 43 and 10 of 410 leave too early), a slower one

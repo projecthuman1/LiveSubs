@@ -7,7 +7,7 @@
 // "all words seen" = the whole sentence is translated on screen, finished or not. "each right word" = when a word of the finished
 // translation came on screen to stay. "wrong on screen" = part of the time in which the text was changed later.
 // Settings are the names in LiveSegmenterOptions and PipelineOptions (times in ms), threads=2, slow=1.5 (a busier PC) and
-// shifts=3 (each clip played 3 times);
+// shifts=3 (each clip played 3 times), anew=1 (the translator does not go on from the words on screen), traces=<folder> (for "calm");
 // "+" starts another set, to compare. The folder for the answers is LIVESUBS_SPEED.
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -52,6 +52,7 @@ static class SpeedTest
             var settings = set.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Split('=')).ToDictionary(s => s[0], s => s[1], StringComparer.OrdinalIgnoreCase);
             Console.WriteLine(set.Length == 0 ? "as in the app" : set);
             settings.Remove("shifts", out var shifts);
+            settings.Remove("traces", out var traces);
             var all = new List<Result>();
             foreach (var (name, clip, words) in loaded)
             {
@@ -64,6 +65,7 @@ static class SpeedTest
                     var truth = words.ConvertAll(w => w with { Start = w.Start + later, End = w.End + later });
                     var play = new Play(settings, speech, translator, Path.Combine(native, "assets", "silero_vad.onnx"));
                     await play.RunAsync(samples);
+                    if (traces is not null) Traces.Write(Path.Combine(traces, $"{name}{k}.trace"), play.Lines.Select(l => new Event(l.At, l.Line)));
                     results.Add(Score(play, truth, samples.Length / (double)Rate, show));
                     if (show) play.Print(truth);
                 }
@@ -283,6 +285,7 @@ static class SpeedTest
             var rest = new Dictionary<string, string>(settings, StringComparer.OrdinalIgnoreCase);
             _threads = rest.Remove("threads", out var t) ? int.Parse(t) : 2;
             _slow = rest.Remove("slow", out var s) ? double.Parse(s, CultureInfo.InvariantCulture) : 1;
+            bool anew = rest.Remove("anew", out var a) && a == "1";
             var live = new LiveSegmenterOptions { Language = "de" };
             var pipeline = new PipelineOptions { From = "de", To = "en" };
             foreach (var (name, value) in rest)
@@ -296,7 +299,7 @@ static class SpeedTest
             _vad = new SileroVad(vad);
             _segmenter = new LiveSegmenter(this, _vad, live);
             _presenter = new SubtitlePresenter(new PresenterOptions(), () => TimeSpan.FromSeconds(_now));
-            _planner = new TranslationPlanner(pipeline, Emit, p => _log.Add("problem: " + p));
+            _planner = new TranslationPlanner(pipeline, Emit, p => _log.Add("problem: " + p), translatorGoesOn: () => !anew);
         }
 
         public async Task RunAsync(float[] samples)
@@ -445,9 +448,10 @@ static class SpeedTest
 
         public async Task<string> AskAsync(TranslationRequest r)
         {
-            if (_known.TryGet(r.Text, out var text)) return text;
+            string key = r.Keep.Length == 0 ? r.Text : r.Text + '\n' + r.Keep;
+            if (_known.TryGet(key, out var text)) return text;
             if (_translator is null) await (_translator = new LlamaTranslator(llama, model)).LoadAsync(default);
-            _known.Add(r.Text, text = await _translator.TranslateAsync(r, default));
+            _known.Add(key, text = await _translator.TranslateAsync(r, default));
             return text;
         }
 

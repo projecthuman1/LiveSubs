@@ -5,9 +5,9 @@ namespace LiveSubs.Core.Pipeline;
 
 /// <summary>Splits text into the smallest pieces that may be separated: words, or single characters in scripts written
 /// without spaces (Chinese, Japanese, Thai...). Punctuation stays with its word.</summary>
-internal static class TextUnits
+public static class TextUnits
 {
-    internal readonly record struct Unit(int Start, int End, bool Unspaced);
+    public readonly record struct Unit(int Start, int End, bool Unspaced);
 
     // Must not begin a line: closing punctuation, small kana, the long vowel mark.
     private const string Closers = "、。，．！？：；）」』】〉》”’…ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.!?:;)]}%»";

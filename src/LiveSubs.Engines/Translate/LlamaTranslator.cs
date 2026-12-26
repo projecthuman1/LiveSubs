@@ -27,6 +27,7 @@ public sealed class LlamaTranslator(string llamaFolder, string ggufFile) : ITran
     private DateTime _lastRestart;
 
     public string Name => "Hy-MT3 (graphics card)";
+    public bool GoesOn => true;
 
     /// <summary>For tests: the running llama-server.exe.</summary>
     internal int? ServerProcessId => _server is { IsCompletedSuccessfully: true } s ? s.Result.ProcessId : null;
@@ -69,38 +70,44 @@ public sealed class LlamaTranslator(string llamaFolder, string ggufFile) : ITran
         var text = r.Text.Trim();
         if (text.Length == 0 || (r.From is not null && LanguageNames.Same(r.From, r.To))) return text;
         var language = LanguageNames.Find(r.To) ?? throw new TranslatorException($"This translator does not know the language \"{r.To}\".");
-        return await AskAsync(HyMtPrompt.Plain(text, language), ct).ConfigureAwait(false);
+        return await AskAsync(new Question(HyMtPrompt.Plain(text, language), r.Keep), ct).ConfigureAwait(false);
     }
 
-    private async Task<string> AskAsync(string prompt, CancellationToken ct)
+    /// <param name="Keep">The first words of the answer.</param>
+    private sealed record Question(string Prompt, string Keep = "");
+
+    private async Task<string> AskAsync(Question question, CancellationToken ct)
     {
         var current = _server ?? throw new InvalidOperationException("Call LoadAsync first.");
         var server = await current.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await SendInTimeAsync(server, prompt, ct).ConfigureAwait(false);
+            return await SendInTimeAsync(server, question, ct).ConfigureAwait(false);
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or IOException or OperationCanceledException)
         {
             // Crashed, or stuck for so long that it will not come back by itself.
             server = await Restart(current, server, e).WaitAsync(ct).ConfigureAwait(false);
-            return await SendInTimeAsync(server, prompt, ct).ConfigureAwait(false);
+            return await SendInTimeAsync(server, question, ct).ConfigureAwait(false);
         }
     }
 
-    private static async Task<string> SendInTimeAsync(LlamaServer server, string prompt, CancellationToken ct)
+    private static async Task<string> SendInTimeAsync(LlamaServer server, Question question, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(RequestLimit);
-        return await SendAsync(server, prompt, limit.Token).ConfigureAwait(false);
+        return await SendAsync(server, question, limit.Token).ConfigureAwait(false);
     }
 
-    private static async Task<string> SendAsync(LlamaServer server, string prompt, CancellationToken ct)
+    private static async Task<string> SendAsync(LlamaServer server, Question question, CancellationToken ct)
     {
+        var said = new[] { new { role = "user", content = question.Prompt } };
+        // An answer that has begun already: the server goes on with it and gives back all of it.
+        if (question.Keep.Length > 0) said = [.. said, new { role = "assistant", content = question.Keep }];
         // Cancelling closes the connection, and the server then stops writing at once.
         var reply = await server.PostAsync("/v1/chat/completions", new
         {
-            messages = new[] { new { role = "user", content = prompt } },
+            messages = said,
             temperature = 0, repeat_penalty = 1.05, max_tokens = 200, cache_prompt = true,
         }, ct).ConfigureAwait(false);
         var answer = reply.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
@@ -179,7 +186,7 @@ public sealed class LlamaTranslator(string llamaFolder, string ggufFile) : ITran
                 new { prompt = start.Concat(tokens.Skip(from).Take(size)), n_predict = 2, temperature = 0, cache_prompt = true }, ct).ConfigureAwait(false);
         }
         // Then the real thing. No limit of its own: on the first start ever one request can take 20 s.
-        await SendAsync(server, HyMtPrompt.Plain("Guten Tag, wie geht es Ihnen heute?", "English"), ct).ConfigureAwait(false);
+        await SendAsync(server, new(HyMtPrompt.Plain("Guten Tag, wie geht es Ihnen heute?", "English")), ct).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()

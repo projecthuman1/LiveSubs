@@ -102,6 +102,7 @@ public partial class OverlayWindow : Window
     {
         if (frame.Visible)
         {
+            View.Motion = !_settings.SmoothText ? SubtitleMotion.None : SystemParameters.ClientAreaAnimation ? SubtitleMotion.Smooth : SubtitleMotion.Fade;
             View.SetText(frame);
             if (_textShown) return;
             _textShown = true;

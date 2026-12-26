@@ -30,8 +30,12 @@ public class SubtitleViewTests
         Assert.Equal(left, Ink(view).Left);
 
         view.SetText("Gut.", "Good.", false, id: 2);
-        var next = Ink(view);
-        Assert.InRange((next.Left + next.Right) / 2.0, view.Width / 2 - 4, view.Width / 2 + 4);
+        Assert.InRange(Ink(view).Left, left - 3, left + 3);         // all begin in the same place
+
+        view = View(look);
+        view.SetText("Gut.", "Good.", false);       // but text that only comes complete is centred
+        var whole = Ink(view);
+        Assert.InRange((whole.Left + whole.Right) / 2.0, view.Width / 2 - 4, view.Width / 2 + 4);
     });
 
     [Fact]
@@ -96,15 +100,15 @@ public class SubtitleViewTests
     });
 
     [Fact]
-    public void Lines_grow_upward_from_a_fixed_bottom_and_stay_inside() => OnUiThread(() =>
+    public void A_second_line_comes_under_the_first_and_moves_nothing() => OnUiThread(() =>
     {
         var view = View(SubtitleLook.YouTube);
         view.SetText("", "One line", true);
         var one = Ink(view);
         view.SetText("", string.Join(' ', Enumerable.Repeat("several words", 7)), true);
         var two = Ink(view);
-        Assert.Equal(one.Bottom, two.Bottom);
-        Assert.True(two.Top < one.Top - 40);
+        Assert.Equal(one.Top, two.Top);
+        Assert.InRange(two.Bottom, one.Bottom + 40, view.Height);
         Assert.InRange(two.Right, 0, view.Width);
     });
 
@@ -126,6 +130,18 @@ public class SubtitleViewTests
     [InlineData("...", false)]
     public void Direction_follows_the_first_letter(string text, bool rightToLeft) =>
         Assert.Equal(rightToLeft, SubtitleView.IsRightToLeft(text));
+
+    [Fact]
+    public void A_line_with_only_a_number_stands_on_the_side_of_its_sentence() => OnUiThread(() =>
+    {
+        var view = View(SubtitleLook.Movie, "ar");
+        string text = "مرحبا";
+        while (view.AllLines(text + " مرحبا", []).Count == 1) text += " مرحبا";
+        view.SetText("", text, true);
+        view.SetText("", text + " 1234567", true);
+        Assert.Equal([text, "1234567"], view.AllLines(text + " 1234567", [text]));
+        Assert.True(Ink(view, from: (int)view.Height - 60).Left > TextWidth / 2);
+    });
 
     [Fact]
     public void Broken_colours_and_languages_fall_back() => OnUiThread(() =>
@@ -153,19 +169,18 @@ public class SubtitleViewTests
     });
 
     [Fact]
-    public void Earlier_sentence_is_pushed_up_but_never_comes_down() => OnUiThread(() =>
+    public void Earlier_sentence_stays_where_it_is_whatever_the_live_one_does() => OnUiThread(() =>
     {
         var view = View(SubtitleLook.YouTube);
         string twoLines = string.Join(' ', Enumerable.Repeat("several words", 7));
         view.SetText("", "At home", true, id: 2, Before);
         int first = Ink(view).Top;
         view.SetText("", twoLines, true, id: 2, Before);
-        int pushed = Ink(view).Top;
-        Assert.True(pushed < first - 40);
+        Assert.Equal(first, Ink(view).Top);
         view.SetText("", "At home.", false, id: 2, Before);                     // the final is shorter
-        Assert.Equal(pushed, Ink(view).Top);
+        Assert.Equal(first, Ink(view).Top);
         view.SetText("", "", false, id: 0, Before);                             // taken back
-        Assert.Equal(pushed, Ink(view).Top);
+        Assert.Equal(first, Ink(view).Top);
     });
 
     [Fact]
@@ -203,7 +218,7 @@ public class SubtitleViewTests
         view.SetText("", "Yes.", false, id: 2);
         Assert.Equal(left, Ink(view).Left);     // does not jump to the middle when the one above goes
         view.SetText("", "No.", false, id: 3);
-        Assert.True(Ink(view).Left > left + 100);
+        Assert.Equal(left, Ink(view).Left);
     });
 
     [Fact]
@@ -292,12 +307,12 @@ public class SubtitleViewTests
         return (pixels, width);
     }
 
-    private static (int Left, int Top, int Right, int Bottom) Ink(SubtitleView view)
+    private static (int Left, int Top, int Right, int Bottom) Ink(SubtitleView view, int from = 0)
     {
         var (pixels, width) = Pixels(view);
         int height = pixels.Length / 4 / width;
         int left = width, top = height, right = 0, bottom = 0;
-        for (int y = 0; y < height; y++)
+        for (int y = from; y < height; y++)
             for (int x = 0; x < width; x++)
                 if (pixels[(y * width + x) * 4 + 3] > 100)
                     (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x + 1), Math.Max(bottom, y + 1));

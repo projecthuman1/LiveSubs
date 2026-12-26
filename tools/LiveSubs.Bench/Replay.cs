@@ -2,7 +2,7 @@ using LiveSubs.Core;
 using LiveSubs.Core.Pipeline;
 
 /// <summary>Shows recorded lines on a pretended screen and measures what a reader gets of them, old presenter against new.</summary>
-static class Replay
+static partial class Replay
 {
     private static string? show;
     private const double Tick = 0.1, FontSize = 48.6, Width = 0.59 * 1920;      // a screen of 1920 x 1080
@@ -51,8 +51,8 @@ static class Replay
         return Play(events, t => now = t, presenter.Push, () =>
         {
             var f = presenter.Tick();
-            var texts = f.Earlier.Select(e => Draw(e.Id, e.Text, drawn)).ToList();
-            if (f.Visible && f.Id != 0) texts.Add(Draw(f.Id, f.Translation, drawn));
+            var texts = f.Earlier.Select(e => Draw(e.Id, e.Text, false, drawn)).ToList();
+            if (f.Visible && f.Id != 0) texts.Add(Draw(f.Id, f.Translation, f.Growing, drawn));
             return new Moment(now, texts, f.Visible ? f.Id : 0, f.Original);
         });
     }
@@ -68,7 +68,7 @@ static class Replay
             var f = presenter.Tick();
             if (!f.Visible) return new Moment(now, [], 0, "");
             long id = lines.Last(l => l.Translation == f.Translation && (f.Original == "" || l.Original == f.Original)).SentenceId;
-            return new Moment(now, [Draw(id, f.Translation, drawn)], id, f.Original);
+            return new Moment(now, [Draw(id, f.Translation, f.Growing, drawn)], id, f.Original);
         });
     }
 
@@ -92,8 +92,13 @@ static class Replay
         return moments;
     }
 
-    private static Text Draw(long id, string text, Dictionary<long, IReadOnlyList<string>> drawn) =>
-        new(id, text, drawn[id] = text == "" ? [] : Lines(text, 2, drawn.GetValueOrDefault(id) ?? []));
+    /// <summary>The same rules as in SubtitleView.</summary>
+    private static Text Draw(long id, string text, bool growing, Dictionary<long, IReadOnlyList<string>> drawn)
+    {
+        var lines = text == "" ? [] : Lines(text, 2, drawn.GetValueOrDefault(id) ?? []);
+        if (!growing && lines.Count > 0 && !text.StartsWith(lines[0], StringComparison.Ordinal) && Lines(text, 99, []).Count <= 2) lines = Lines(text, 2, []);
+        return new(id, text, drawn[id] = lines);
+    }
 
     private static IReadOnlyList<string> Lines(string text, int most, IReadOnlyList<string> drawn) =>
         LineBreaker.Break(text, t => t.Sum(Letter) * FontSize, Width, most, drawn);
@@ -157,8 +162,9 @@ static class Replay
         foreach (var f in finals.Select(f => f.Line)) Console.WriteLine($"{f.SentenceId}{(IsRead(f, reader) ? "" : " too short")}: {f.Translation}");
     }
 
-    private static double Below(Moment m, long id) =>
-        m.Texts.SkipWhile(t => t.Id != id).Skip(1).Sum(t => (double)Math.Max(1, t.Lines.Count)) + (id != m.Live && m.Original != "" ? 0.72 : 0);
+    /// <summary>Lines under a text. The live one and the original have a fixed place, whether they need it or not.</summary>
+    private static double Below(Moment m, long id) => id == m.Live ? 0
+        : m.Texts.SkipWhile(t => t.Id != id).Skip(1).Where(t => t.Id != m.Live).Sum(t => (double)Math.Max(1, t.Lines.Count)) + 2.72;
 
     /// <summary>What the reader got of one text. Scrolled: characters that went off at the top before they were reached.</summary>
     private sealed class Got

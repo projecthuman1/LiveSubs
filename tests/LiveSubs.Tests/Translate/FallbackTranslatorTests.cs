@@ -13,6 +13,7 @@ public class FallbackTranslatorTests
         public int Disposed;
         public string Name => name;
         public Task LoadAsync(CancellationToken ct) => Load(ct);
+        public bool GoesOn { get; init; }
         public bool Supports(string? from, string to) => true;
         public async Task<string> TranslateAsync(TranslationRequest r, CancellationToken ct) { await Work(ct); return $"{name}:{r.Text}"; }
         public ValueTask DisposeAsync() { Disposed++; return ValueTask.CompletedTask; }
@@ -20,6 +21,16 @@ public class FallbackTranslatorTests
 
     private static TranslationRequest Text(string t) => new(t, "de", "en", true);
     private static Exception Broken => new TranslatorException("broken");
+
+    [Fact]
+    public async Task Goes_on_as_long_as_the_first_one_works_that_can()
+    {
+        await using var t = new FallbackTranslator(new Fake("a") { GoesOn = true, Work = _ => throw Broken }, _ => Task.FromResult<ITranslator?>(new Fake("b")));
+        await t.LoadAsync(default);
+        Assert.True(t.GoesOn);
+        Assert.Equal("b:x", await t.TranslateAsync(Text("x"), default));
+        Assert.False(t.GoesOn);
+    }
 
     [Fact]
     public async Task Second_is_not_made_while_the_first_works()

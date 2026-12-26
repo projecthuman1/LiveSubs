@@ -21,6 +21,7 @@ public sealed class FallbackTranslator(ITranslator first, Func<CancellationToken
     private int _seen, _slow;
 
     public string Name => _active.Name;
+    public bool GoesOn => _active.GoesOn;
 
     /// <summary>The second translator has taken over. Raised on a background thread.</summary>
     public event Action? Switched;

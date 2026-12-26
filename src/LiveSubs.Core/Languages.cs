@@ -64,6 +64,15 @@ public static class Languages
 
     private static readonly Dictionary<string, Language> ByCode = All.ToDictionary(l => l.Code, StringComparer.OrdinalIgnoreCase);
 
+    private static readonly HashSet<string> VerbLast = new(StringComparer.OrdinalIgnoreCase)
+        { "ja", "ko", "tr", "az", "uz", "kk", "ky", "tk", "tt", "ug", "mn", "hi", "ur", "bn", "pa", "gu", "mr", "ne", "si", "ta", "te", "kn", "ml", "as", "sa", "sd", "fa", "ps", "ku", "tg", "my", "bo", "am", "ti", "ka", "hy", "eu", "ba", "or", "ckb" };
+
+    /// <summary>What a sentence says is only known at its end, so its translation often begins otherwise than that of its first words.</summary>
+    /// <param name="code">Null when it is not known: then the letters have to tell.</param>
+    public static bool VerbComesLast(string? code, string text) => code is not null ? VerbLast.Contains(code)
+        : text.Any(c => c is >= '\u3040' and <= '\u30FF' or >= '\uAC00' and <= '\uD7A3' or >= '\u0900' and <= '\u0DFF' or >= '\u0530' and <= '\u058F'
+            or >= '\u0F00' and <= '\u10FF' or >= '\u1200' and <= '\u137F');
+
     public static Language? Find(string? code) => code is null ? null : ByCode.GetValueOrDefault(code);
 
     /// <summary>Name for the user; an unknown code is returned as it is.</summary>

@@ -23,7 +23,8 @@ public static class LineBreaker
     /// <summary>
     /// At most maxLines lines that fit maxWidth. Text that needs more lines gives its newest lines.
     /// Pass the lines on screen as <paramref name="drawn"/>: when the text is the same sentence grown longer, their
-    /// breaks stay where they are. Without it (or with other text) the lines are balanced freely.
+    /// breaks stay where they are, and a word on screen does not go to another line. When some words changed, the breaks stay
+    /// next to the words they were at. Without it (or with other text) the lines are balanced freely.
     /// </summary>
     public static IReadOnlyList<string> Break(string text, Func<string, double> measure, double maxWidth, int maxLines,
         IReadOnlyList<string>? drawn = null)
@@ -97,7 +98,7 @@ public static class LineBreaker
 
         public IReadOnlyList<string> Break(int maxLines, IReadOnlyList<string>? drawn)
         {
-            var starts = (drawn is { Count: > 0 } ? Continue(drawn, maxLines) : null) ?? Balance();
+            var starts = (drawn is { Count: > 0 } ? Continue(drawn, maxLines) ?? Changed(drawn, maxLines) : null) ?? Balance();
             var lines = new List<string>();
             for (int i = Math.Max(0, starts.Count - maxLines); i < starts.Count; i++)
                 lines.Add(Line(starts[i], i + 1 < starts.Count ? starts[i + 1] : _units.Count));
@@ -181,13 +182,72 @@ public static class LineBreaker
                 if (next == _units.Count) return starts;
                 starts.Add(next);
             }
+            return GoOn(starts, starts.Count == drawn.Count ? LastDrawn(starts[^1], drawn[^1]) : 0, maxLines, scrolled: at > 0);
+        }
 
+        /// <summary>Unit after the last word that is on screen in this line and still in the text from this unit on. 0 when there is none.</summary>
+        private int LastDrawn(int unit, string line)
+        {
+            var words = WordMatch.Words(line);
+            var same = WordMatch.Common(words, [.. Enumerable.Range(unit, Math.Min(words.Count + 3, _units.Count - unit)).Select(Word)]);
+            return same.Count == 0 ? 0 : unit + same[^1].B + 1;
+        }
+
+        private string Word(int unit) => _text[_units[unit].Start.._units[unit].End];
+
+        /// <summary>Words before the last ones changed. The lines begin with the same words as before where they can.
+        /// Null when it is mostly another text.</summary>
+        private List<int>? Changed(IReadOnlyList<string> drawn, int maxLines)
+        {
+            var before = drawn.Select(WordMatch.Words).ToList();
+            var same = WordMatch.Common([.. before.SelectMany(w => w)], [.. Enumerable.Range(0, _units.Count).Select(Word)]);
+            if (same.Count < 2 || same.Count * 2 < before.Sum(w => w.Count)) return null;
+            int top = 0;
+            if (same[0].B > same[0].A + 3)
+            {
+                // Older lines have scrolled away. As in Find, a good part of a line must come before.
+                if (drawn.Count < maxLines) return null;
+                same = AtTheEnd(before.SelectMany(w => w).ToList());
+                if (same.Count * 2 < before.Sum(w => w.Count)) return null;
+                top = Math.Max(0, same[0].B - same[0].A);
+                if (top == 0 || Width(0, top) <= 0.4 * _max) return null;
+            }
+            var starts = new List<int> { top };
+            int first = 0;
+            for (int i = 1; i < before.Count; i++)
+            {
+                first += before[i - 1].Count;
+                int at = same.FindIndex(p => p.A >= first);
+                if (at < 0 || same[at].A >= first + before[i].Count) break;
+                // Words before it that changed belong to this line too, but not those that stayed in the line above.
+                int above = at > 0 ? same[at - 1].B + 1 : 0, start = Math.Max(same[at].B - (same[at].A - first), above);
+                while (start > above && start > starts[^1] && Width(starts[^1], start) > _max) start--;
+                if (start <= starts[^1] || Width(starts[^1], start) > _max) return null;
+                starts.Add(start);
+            }
+            if (top > 0 && drawn.Count > 1 && (starts.Count < 2 || Width(top, starts[1]) <= 0.4 * _max)) return null;
+            int last = same.FindLastIndex(p => p.B >= starts[^1]);
+            return GoOn(starts, last < 0 ? 0 : same[last].B + 1, maxLines, scrolled: top > 0);
+        }
+
+        /// <summary>The drawn words in the last part of the text: the same words may have been in the lines that are gone.</summary>
+        private List<(int A, int B)> AtTheEnd(List<string> drawn)
+        {
+            var text = Enumerable.Range(0, _units.Count).Select(Word).Reverse().ToList();
+            drawn.Reverse();
+            return [.. WordMatch.Common(drawn, text).Select(p => (drawn.Count - 1 - p.A, text.Count - 1 - p.B)).Reverse()];
+        }
+
+        /// <summary>Adds the lines that come after these.</summary>
+        /// <param name="stays">The words before this one are on screen in the last line.</param>
+        private List<int>? GoOn(List<int> starts, int stays, int maxLines, bool scrolled)
+        {
             // New breaks depend only on the words up to the one that no longer fits, so later words cannot move them.
             while (LastFit(starts[^1]) is var fit && fit < _units.Count)
             {
                 int start = starts[^1], best = fit;
                 double lowest = double.PositiveInfinity;
-                for (int end = start + 1; end <= fit; end++)
+                for (int end = maxLines > 1 && stays <= fit ? Math.Max(start + 1, stays) : start + 1; end <= fit; end++)
                 {
                     double cost = Cost(start, end) + BreakCost(end);
                     if (end == fit && fit - start > 1) cost += LoneWord; // only one word is left for the next line so far
@@ -197,8 +257,9 @@ public static class LineBreaker
             }
             // With a single line the closed part vanishes at once, so about half of the words should stay to read on from.
             double Cost(int start, int end) => maxLines > 1 ? LineCost(start, end) : 100 * Math.Pow(Width(start, end) / _max - 0.5, 2);
-            bool loneEnd = _units.Count - starts[^1] == 1 && LineCost(starts[^1], _units.Count) >= LoneWord;
-            if (loneEnd || (at > 0 && starts.Count < maxLines)) return null;
+            // A word alone on the second line gets company soon; alone on the only line it says nothing.
+            bool lone = maxLines == 1 && _units.Count - starts[^1] == 1 && LineCost(starts[^1], _units.Count) >= LoneWord;
+            if (lone || (scrolled && starts.Count < maxLines)) return null;
             return starts;
         }
 

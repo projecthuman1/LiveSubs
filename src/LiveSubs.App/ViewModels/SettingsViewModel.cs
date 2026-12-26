@@ -64,6 +64,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public string TextColour { get => S.TextColor; set { if (value is not null) Look(S.TextColor, value, s => s.TextColor = value); } }
     public string OriginalColour { get => S.OriginalColor; set { if (value is not null) Look(S.OriginalColor, value, s => s.OriginalColor = value); } }
     public bool SpeakerColours { get => S.SpeakerColors; set => Look(S.SpeakerColors, value, s => s.SpeakerColors = value); }
+    public bool SmoothText { get => S.SmoothText; set => Look(S.SmoothText, value, s => s.SmoothText = value); }
     public bool HideFromRecordings { get => S.HideFromRecordings; set => Change(S.HideFromRecordings, value, s => s.HideFromRecordings = value); }
 
     /// <summary>100 % is the size it comes with, which says more than a share of the screen.</summary>

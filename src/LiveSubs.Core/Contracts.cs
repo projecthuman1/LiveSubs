@@ -66,7 +66,11 @@ public interface ISegmenter
 // ---------- Translation ----------
 
 /// <summary>From is null when unknown (automatic).</summary>
-public sealed record TranslationRequest(string Text, string? From, string To, bool IsFinal);
+public sealed record TranslationRequest(string Text, string? From, string To, bool IsFinal)
+{
+    /// <summary>The start of the translation, already read by somebody: the rest should go on from there. Only for a translator that <see cref="ITranslator.GoesOn"/>.</summary>
+    public string Keep { get; init; } = "";
+}
 
 public interface ITranslator : IAsyncDisposable
 {
@@ -74,6 +78,8 @@ public interface ITranslator : IAsyncDisposable
     Task LoadAsync(CancellationToken ct);
     /// <summary>from null = automatic.</summary>
     bool Supports(string? from, string to);
+    /// <summary>It goes on from <see cref="TranslationRequest.Keep"/>.</summary>
+    bool GoesOn { get; }
     Task<string> TranslateAsync(TranslationRequest r, CancellationToken ct);
 }
 

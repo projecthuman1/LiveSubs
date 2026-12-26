@@ -7,12 +7,13 @@ namespace LiveSubs.Core.Pipeline;
 /// <summary>Decides what to translate next and which lines to send out. No threads and no clock of its own: the pipeline
 /// calls it from one thread and carries out the jobs, one at a time.</summary>
 internal sealed class TranslationPlanner(PipelineOptions options, Action<SubtitleLine> emit, Action<string> problem, Action? isBack = null,
-    Action<long, int>? lateSpeaker = null)
+    Action<long, int>? lateSpeaker = null, Func<bool>? translatorGoesOn = null)
 {
     internal const string TranslationProblem = "Translation is not working right now. The original text is still shown.";
     private const int GoodFinalsToRecover = 5;
     private const int MostWordsBehind = 3;
     private const int FarApart = 6;             // words between two drafts, usually it is two
+    private const int LastHeard = 2;            // so many words at the end of the original are often heard differently a moment later
 
     internal sealed class Sentence(long id)
     {
@@ -125,7 +126,25 @@ internal sealed class TranslationPlanner(PipelineOptions options, Action<Subtitl
     }
 
     private Job JobFor(Sentence s) =>
-        new(s, new TranslationRequest(s.Text, options.KnownFrom, options.To, s.Finished));
+        new(s, new TranslationRequest(s.Text, options.KnownFrom, options.To, s.Finished)         {
+            // With the verb at the end, the end of a sentence decides how its translation begins.
+            Keep = translatorGoesOn?.Invoke() == true && !Languages.VerbComesLast(options.KnownFrom, s.Text) && !Languages.VerbComesLast(options.To, "")
+                ? StillRight(s) : ""
+        });
+
+    /// <summary>The start of the translation on screen, as far as the original is still the same. Mostly the speaker only said more:
+    /// then it is all but the last words.</summary>
+    private string StillRight(Sentence s)
+    {
+        List<string> before = WordMatch.Words(s.ShownFor), now = WordMatch.Words(s.Text);
+        int same = before.Zip(now).TakeWhile(w => WordMatch.Same(w.First, w.Second)).Count();
+        if (same == 0) return "";
+        var shown = TextUnits.Split(s.Shown);
+        // The words of the two languages are in about the same places.
+        bool cut = same == now.Count && now.Count < before.Count;
+        int right = !cut && same >= before.Count - LastHeard ? shown.Count : shown.Count * same / before.Count;
+        return right == 0 ? "" : TextUnits.HideLast(s.Shown[..shown[right - 1].End], s.Finished ? options.OpenAtEnd : options.OpenWords);
+    }
 
     /// <summary>translation is null when the job failed or was given up; broken says that the user should know.</summary>
     public void Done(Job job, string? translation, bool broken)
@@ -147,7 +166,7 @@ internal sealed class TranslationPlanner(PipelineOptions options, Action<Subtitl
         else if (translation is not null && !s.Finished)
         {
             bool whole = s.Settled && job.Request.Text == s.Text; // nothing is left that could change it
-            Show(s, whole ? translation : Draft(s, beforeText, before));
+            Show(s, whole ? translation : Draft(s, beforeText, before, job.Request.Keep.Length > 0));
         }
     }
 
@@ -158,15 +177,29 @@ internal sealed class TranslationPlanner(PipelineOptions options, Action<Subtitl
         Send(s, translation, isFinal: false);
     }
 
+    /// <summary>All of its words are at the start of the text. "can" is not at the start of "can't".</summary>
+    private static bool HasAllOf(string text, string shown)
+    {
+        List<string> words = WordMatch.Words(text), there = WordMatch.Words(shown);
+        return words.Count >= there.Count && there.Zip(words).All(w => WordMatch.Same(w.First, w.Second));
+    }
+
+    private static bool Begins(string text, string start) => Plain(text).StartsWith(Plain(start), StringComparison.OrdinalIgnoreCase);
+    // The translator writes the same word now with the one, now with the other.
+    private static string Plain(string text) => text.Replace('’', '\'');
+
     /// <summary>The end of a draft often changes with the next words, German verbs above all. So a word is shown once two drafts
     /// in a row have it in the same place. The first draft of a sentence has nothing to agree with; its last words stay hidden.
     /// Some sentences are put differently in every draft: then the newest one is shown in the same way, so the text never stands
     /// still for long while the speaker goes on. The same when drafts come seldom, as on a slow PC: waiting for two would hold back
     /// most of the sentence.</summary>
-    private string Draft(Sentence s, string beforeText, string before)
+    /// <param name="wentOn">The translator went on from the words on the screen. Then new ones after them need no second draft; only to
+    /// change what is there, two have to agree.</param>
+    private string Draft(Sentence s, string beforeText, string before, bool wentOn)
     {
-        string newest = TextUnits.HideLast(s.Translation, options.HiddenWords);
-        if (before.Length == 0) return newest;
+        // One word less when there is nothing on screen yet: the sentence should not begin later.
+        string newest = TextUnits.HideLast(s.Translation, options.HiddenWords - (s.Shown.Length == 0 ? 1 : 0));
+        if (before.Length == 0 || (wentOn && HasAllOf(newest, s.Shown))) return newest;
         int agreed = 0;
         foreach (var (a, b) in TextUnits.Split(s.Translation).Zip(TextUnits.Split(before)))
         {
@@ -180,9 +213,7 @@ internal sealed class TranslationPlanner(PipelineOptions options, Action<Subtitl
         bool behind = TextUnits.Words(s.TranslatedText) - TextUnits.Words(s.ShownFor) >= MostWordsBehind;
         return behind && !OnScreen(newest) ? newest : s.Shown;
 
-        bool OnScreen(string text) => Plain(s.Shown).StartsWith(Plain(text), StringComparison.OrdinalIgnoreCase);
-        // The translator writes the same word now with the one, now with the other.
-        static string Plain(string text) => text.Replace('’', '\'');
+        bool OnScreen(string text) => Begins(s.Shown, text);
     }
 
     /// <summary>Time is up: sends every waiting final with the best translation there is.</summary>

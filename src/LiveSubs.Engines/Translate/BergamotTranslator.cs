@@ -14,6 +14,7 @@ public sealed class BergamotTranslator(string modelFolder, string? pivotFolder, 
     public string Name => "Firefox translation (processor)";
 
     /// <summary>These models cannot detect the language, so automatic is not supported.</summary>
+    public bool GoesOn => false;
     public bool Supports(string? sourceLanguage, string targetLanguage) =>
         sourceLanguage is not null && LanguageNames.Same(sourceLanguage, from) && LanguageNames.Same(targetLanguage, to);
 

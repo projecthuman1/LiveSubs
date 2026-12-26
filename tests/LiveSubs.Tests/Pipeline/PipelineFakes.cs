@@ -63,6 +63,7 @@ internal sealed class FakeTranslator(Func<TranslationRequest, CancellationToken,
     public int Running, MostRunning;
     public string Name => "fake";
     public Task LoadAsync(CancellationToken ct) => Task.CompletedTask;
+    public bool GoesOn => false;
     public bool Supports(string? from, string to) => true;
     public ValueTask DisposeAsync() => default;
 

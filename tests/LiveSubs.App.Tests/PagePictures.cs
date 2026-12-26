@@ -33,7 +33,8 @@ public partial class UiTests
     {
         var settings = new AppSettings();
         var style = SubtitleStyle.Create(settings, 42);
-        var view = new SubtitleView { Width = 1000 + 2 * style.PadX, Height = style.MaxHeight + style.EarlierHeight };
+        double now = 1;
+        var view = new SubtitleView { Width = 1000 + 2 * style.PadX, Height = style.MaxHeight + style.EarlierHeight, Motion = SubtitleMotion.Smooth, Clock = () => TimeSpan.FromSeconds(now) };
         view.SetStyle(style, 1000, true);
 
         (long, string) fish = (1, "Do you remember how we always came here to fish?"), never = (2, "Yes. And we never caught a thing."), hat = (3, "We did once. Your hat.");
@@ -43,7 +44,7 @@ public partial class UiTests
             (2.2, "Doch, einmal. Deinen Hut.", hat.Item2, false, 3, [never]),
             (0.9, "", "", false, 0, []),
             (0.35, "Weißt du noch,", "", true, 1, []),
-            (0.45, "Weißt du noch, wie wir", "Do you remember", true, 1, []),
+            (0.45, "Weißt du noch, wie wir", "Do you know", true, 1, []),
             (0.45, "Weißt du noch, wie wir hier immer", "Do you remember how we", true, 1, []),
             (0.45, "Weißt du noch, wie wir hier immer zum Angeln", "Do you remember how we always came here", true, 1, []),
             (2.0, "Weißt du noch, wie wir hier immer zum Angeln waren?", fish.Item2, false, 1, []),
@@ -56,12 +57,42 @@ public partial class UiTests
         var film = new DrawingVisual();
         using (var draw = film.RenderOpen()) { Scenes.Lake(draw); Scenes.Player(draw, 0.27, "12:41", "47:05"); }
         var frames = new List<(BitmapSource, double)>();
-        foreach (var (seconds, original, translation, growing, id, earlier) in steps)
+        // Once without looking, so that the end goes over into the start. It begins with the first text at rest; how that comes is at the end.
+        foreach (var step in steps) { Say(step); now += step.Item1; }
+        const double Tick = 0.04;
+        int moving = (int)(0.4 / Tick);
+        foreach (var (step, number) in steps.Append(steps[0]).Select((s, i) => (s, i)))
         {
-            view.SetText(new PresenterFrame(original, translation, true, growing) { Id = id, Speaker = Who(id), Earlier = [.. earlier.Select(e => new EarlierSentence(e.Item1, e.Item2) { Speaker = Who(e.Item1) })] });
-            frames.Add((Film(film, draw => draw.DrawRectangle(Picture(view), null, new((FilmWidth - view.Width) / 2, 652 - view.Height, view.Width, view.Height)), 1), seconds));
+            Say(step);
+            int pictures = Math.Min(moving, (int)(step.Item1 / Tick));
+            if (number > 0) for (int i = 0; i < pictures; i++, now += Tick) Take(i == pictures - 1 && number < steps.Length ? step.Item1 - Tick * (pictures - 1) : Tick);
+            else { now += 1; Take(step.Item1 - moving * Tick); }
+            now += 1;
         }
         MovingPng.Save(Page("live.png"), frames);
+
+        void Say((double, string, string, bool, long, (long, string)[]) step)
+        {
+            var (_, original, translation, growing, id, earlier) = step;
+            view.SetText(new PresenterFrame(original, translation, true, growing) { Id = id, Speaker = Who(id), Earlier = [.. earlier.Select(e => new EarlierSentence(e.Item1, e.Item2) { Speaker = Who(e.Item1) })] });
+        }
+
+        void Take(double seconds)
+        {
+            view.InvalidateVisual();
+            var picture = Film(film, draw => draw.DrawRectangle(Picture(view), null, new((FilmWidth - view.Width) / 2, 652 - view.Height, view.Width, view.Height)), 1);
+            // Nothing moved: the one before stays longer.
+            if (frames.Count > 0 && Same(frames[^1].Item1, picture)) frames[^1] = (frames[^1].Item1, frames[^1].Item2 + seconds);
+            else frames.Add((picture, seconds));
+        }
+
+        static bool Same(BitmapSource a, BitmapSource b)
+        {
+            byte[] x = new byte[a.PixelWidth * a.PixelHeight * 4], y = new byte[x.Length];
+            a.CopyPixels(x, a.PixelWidth * 4, 0);
+            b.CopyPixels(y, a.PixelWidth * 4, 0);
+            return x.AsSpan().SequenceEqual(y);
+        }
         return Task.CompletedTask;
     });
 

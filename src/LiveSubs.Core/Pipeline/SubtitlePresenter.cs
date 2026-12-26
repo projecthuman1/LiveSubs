@@ -264,11 +264,7 @@ public sealed class SubtitlePresenter(PresenterOptions options, Func<TimeSpan> c
     private void LookLive(Item live, TimeSpan now)
     {
         if (live.Shown is null) live.Shown = live.Changed = now;
-        int before = live.Lines;
         Look(_items, live, now);
-        // The live sentence needs another line. Rather than push the earlier ones up, let go of what has been read.
-        if (before > 0 && live.Lines > before)
-            while (_earlier.Count > 0 && Stood(_earlier[0], now, options.ReadingCharsPerSecond) && now - _earlier[0].MovedUp >= ShortestShow) _earlier.RemoveAt(0);
     }
 
     /// <summary>Characters up to the first word that differs.</summary>

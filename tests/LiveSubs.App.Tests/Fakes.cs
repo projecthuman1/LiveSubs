@@ -47,7 +47,7 @@ internal sealed class FakeParts : IEngineParts
 
     public ILiveRun Run(EngineWish wish, EnginePlan plan, ISpeechEngine speech, ITranslator? translator)
     {
-        var run = new FakeRun(wish, plan);
+        var run = new FakeRun(wish, plan) { Translator = translator };
         lock (Log) Runs.Add(run);
         return run;
     }
@@ -103,6 +103,7 @@ internal sealed class FakeTranslator(FakeParts parts, string name) : ITranslator
         parts.Note("load " + name);
         _loadedAfter = parts.Breakdowns;
     }
+    public bool GoesOn => name == "GraphicsCard";
     public bool Supports(string? from, string to) => true;
     public Task<string> TranslateAsync(TranslationRequest r, CancellationToken ct) => Task.FromResult(r.Text);
     public ValueTask DisposeAsync() { parts.Note("dispose " + name); return default; }
@@ -113,6 +114,7 @@ internal sealed class FakeRun(EngineWish wish, EnginePlan plan) : ILiveRun
     private readonly TaskCompletionSource _ends = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public EngineWish Wish => wish;
     public EnginePlan Plan => plan;
+    public ITranslator? Translator { get; init; }
     public bool Disposed { get; private set; }
     public event Action<SubtitleLine>? LineChanged;
     public event Action<(long Sentence, int Speaker)>? SpeakerFound;

@@ -12,7 +12,7 @@ internal static class SubtitleBox
     /// <param name="boxes">One per line, top to bottom, each starting where the one above ends.</param>
     public static Geometry Outline(IReadOnlyList<Rect> boxes, double radius)
     {
-        var geometry = new StreamGeometry();
+        var geometry = new StreamGeometry { FillRule = FillRule.Nonzero };     // boxes may lie over each other while one moves
         using (var g = geometry.Open())
             for (int start = 0; start < boxes.Count;)
             {

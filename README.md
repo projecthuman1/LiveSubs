@@ -47,6 +47,11 @@ With a dark box or without one. Show only the translation, or <b>the original la
 Everybody who speaks gets <b>a colour of their own</b>, like in the picture at the top. LiveSubs tells people apart by their voice.
 It does not know who they are, needs hardly anything of your PC for it, and you can switch it off.
 
+### Calm to read
+
+Words you have read <b>stay where they are</b>. New ones fade in, a corrected word fades out before the right one comes, and a finished
+sentence glides up once when the next one begins.
+
 ### Read it again later
 
 What was said is saved in the history, with a mark in the colour of who said it. You can search it and save it as text, as a subtitle file (.srt) or as a table (.csv).
@@ -122,8 +127,10 @@ These keys work everywhere. You can change them in the settings.
 ## Good to know
 
 - The subtitles come a moment after the words, because LiveSubs has to hear them first. While somebody is still speaking,
-  the text can change. This is normal, above all with German, where the verb often comes last.
-- When people speak quickly, the sentence before moves up one place and stays there a moment longer, so you can finish reading it.
+  a word can change. This is normal, above all with German, where the verb often comes last. The old word fades out and the
+  right one fades in at the same place; the words before it stay where they are, those after it move over if they have to.
+- New words always begin in the same line. When a sentence is finished and the next one starts, it glides up once and stays there a
+  moment longer, so you can finish reading it. If you like it better without movement, turn off *Smooth changes* in the settings.
 - Every sentence is translated on its own. A word like "it" or "she" can come out wrong when it points to the sentence before.
 - The colours are right most of the time, not always. A new person can have somebody else's colour for a moment, very short words
   are guessed, and when two people share a sentence it has one colour. There are up to eight colours; after that they are used again.
