@@ -1,5 +1,5 @@
-# Puts the native files that are not NuGet packages into third_party\ : the llama.cpp server and the speech detector.
-# Both are pinned and checked by hash. Does nothing when they are already there.
+# Puts the files that are not NuGet packages into third_party\ : the llama.cpp server, the speech detector and the model that tells
+# speakers apart. All are pinned and checked by hash. Does nothing when they are already there.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads in Windows PowerShell many times slower
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -9,6 +9,10 @@ $root = Join-Path (Split-Path $PSScriptRoot) 'third_party'
 $silero = @{
     Url = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
     Sha256 = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
+}
+$voices = @{
+    Url = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_CAM%2B%2B.onnx'   # "recongition" is how they spell it
+    Sha256 = '00eddc01af58afef93d870df1138e41711619b4b7c1c505b48106ee003daa833'
 }
 $llama = @{
     Url = 'https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-vulkan-x64.zip'
@@ -42,13 +46,13 @@ function Get-Checked($url, $sha256, $file) {
 
 $temp = Join-Path $root ('download-' + [guid]::NewGuid().ToString('N'))
 try {
-    $target = Join-Path $root 'assets\silero_vad.onnx'
-    if (Test-Hash $target $silero.Sha256) { Write-Host 'silero_vad.onnx is already there.' }
-    else {
-        Write-Host 'Getting silero_vad.onnx...'
+    foreach ($asset in @{ Name = 'silero_vad.onnx'; From = $silero }, @{ Name = 'voice-prints.onnx'; From = $voices }) {
+        $target = Join-Path $root "assets\$($asset.Name)"
+        if (Test-Hash $target $asset.From.Sha256) { Write-Host "$($asset.Name) is already there."; continue }
+        Write-Host "Getting $($asset.Name)..."
         New-Item -ItemType Directory -Force $temp, (Split-Path $target) | Out-Null
-        Get-Checked $silero.Url $silero.Sha256 (Join-Path $temp 'silero_vad.onnx')
-        Move-Item -Force (Join-Path $temp 'silero_vad.onnx') $target
+        Get-Checked $asset.From.Url $asset.From.Sha256 (Join-Path $temp $asset.Name)
+        Move-Item -Force (Join-Path $temp $asset.Name) $target
     }
 
     $folder = Join-Path $root 'llama'

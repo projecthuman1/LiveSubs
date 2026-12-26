@@ -115,6 +115,7 @@ internal sealed class FakeRun(EngineWish wish, EnginePlan plan) : ILiveRun
     public EnginePlan Plan => plan;
     public bool Disposed { get; private set; }
     public event Action<SubtitleLine>? LineChanged;
+    public event Action<(long Sentence, int Speaker)>? SpeakerFound;
     public event Action<string>? Problem;
     public string? SoundProblem { get; private set; }
     public string? TranslationProblem { get; private set; }
@@ -123,7 +124,9 @@ internal sealed class FakeRun(EngineWish wish, EnginePlan plan) : ILiveRun
 
     public void LoseSound(string text) { SoundProblem = text; Problem?.Invoke(text); }
     public void SoundReturns() { SoundProblem = null; ProblemEnded?.Invoke(); }
-    public void Say(long id, string original, string translation, bool final) => LineChanged?.Invoke(new(id, 1, original, translation, final, default, default));
+    public void Say(long id, string original, string translation, bool final, int speaker = 0) =>
+        LineChanged?.Invoke(new(id, 1, original, translation, final, default, default) { Speaker = speaker });
+    public void Find(long sentence, int speaker) => SpeakerFound?.Invoke((sentence, speaker));
     public void LoseTranslation(string text) { TranslationProblem = text; Problem?.Invoke(text); }
     public void TranslationReturns() { TranslationProblem = null; ProblemEnded?.Invoke(); }
     public void Break(Exception e) => _ends.TrySetException(e);
@@ -160,9 +163,16 @@ internal sealed class FakeHistory : IHistoryStore
         var i = Sessions.FindIndex(s => s.Id == session);
         if (i < 0) throw new InvalidOperationException("no such session");
         Sessions[i] = Sessions[i] with { LineCount = Sessions[i].LineCount + 1 };
-        var saved = new HistoryLine(++_id, session, DateTimeOffset.Now, line.Start, line.End, line.Original, line.Translation);
+        var saved = new HistoryLine(++_id, session, DateTimeOffset.Now, line.Start, line.End, line.Original, line.Translation) { Speaker = line.Speaker };
         Lines.Add(saved);
         return Task.FromResult(saved);
+    }
+    public Task SetSpeakerAsync(long line, int speaker)
+    {
+        if (Broken) throw new IOException("disk");
+        var i = Lines.FindIndex(l => l.Id == line);
+        if (i >= 0) Lines[i] = Lines[i] with { Speaker = speaker };
+        return Task.CompletedTask;
     }
     public Task<IReadOnlyList<SessionInfo>> SessionsAsync() => Task.FromResult<IReadOnlyList<SessionInfo>>([.. Sessions]);
     public Task<IReadOnlyList<HistoryLine>> SearchAsync(string? query, long? session, int skip, int take)

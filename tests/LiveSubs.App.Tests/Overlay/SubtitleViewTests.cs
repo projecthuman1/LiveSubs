@@ -35,6 +35,51 @@ public class SubtitleViewTests
     });
 
     [Fact]
+    public void Everybody_has_a_colour_and_a_change_of_colour_moves_nothing() => OnUiThread(() =>
+    {
+        var view = View(SubtitleLook.Movie);
+        PresenterFrame Frame(int now, int before) => new("Hallo", "Hello there", true, false) { Id = 2, Speaker = now, Earlier = [new(1, "Good evening") { Speaker = before }] };
+        view.SetText(Frame(1, 1));
+        var place = Ink(view);
+        Assert.False(HasYellow(view));
+        view.SetText(Frame(2, 1));
+        Assert.True(HasYellow(view));
+        Assert.Equal(place, Ink(view));
+        view.SetText(Frame(1, 2));
+        Assert.True(HasYellow(view));
+        view.SetText(Frame(0, 1));
+        Assert.False(HasYellow(view));
+
+        static bool HasYellow(SubtitleView view)
+        {
+            var (pixels, _) = Pixels(view);
+            for (int i = 0; i < pixels.Length; i += 4) if (pixels[i + 2] > 200 && pixels[i + 2] - pixels[i] > 100) return true;
+            return false;
+        }
+    });
+
+    [Fact]
+    public void Colours_of_speakers_differ_from_each_other_whatever_the_first_one_is()
+    {
+        string[] usual = ["#FFFFFF", "#D0D0D0", "#FFE066", "#8CE99A", "#7FD6FF", "#FFB3C7"];
+        foreach (var first in usual.Concat(["#123456", "#FFFF00", "#FF0000", "#000000"]))
+            foreach (var original in usual)
+            {
+                Color one = (Color)ColorConverter.ConvertFromString(first), other = (Color)ColorConverter.ConvertFromString(original);
+                var colours = new SpeakerColours(one, other);
+                Assert.Equal((one, other), (colours.OfTranslation(0), colours.OfOriginal(0)));
+                Assert.Equal((one, other), (colours.OfTranslation(1), colours.OfOriginal(1)));
+                Assert.Equal(6, Enumerable.Range(1, 6).Select(colours.OfTranslation).Distinct().Count());
+                Assert.Equal(6, Enumerable.Range(1, 6).Select(colours.Mark).Distinct().Count());
+                Assert.DoesNotContain(other, Enumerable.Range(2, 7).SelectMany(n => new[] { colours.OfTranslation(n), colours.OfOriginal(n) }));
+            }
+        Assert.Equal(8, Enumerable.Range(1, 8).Select(new SpeakerColours(Colors.White, Colors.LightGray).Mark).Distinct().Count());
+        var style = SubtitleStyle.Create(new AppSettings { SpeakerColors = false }, 40);
+        Assert.Equal(style.TextColor, style.ColorOf(false, 2));
+        Assert.Equal(style.OriginalColor, style.ColorOf(true, 2));
+    }
+
+    [Fact]
     public void Right_to_left_text_keeps_its_right_edge() => OnUiThread(() =>
     {
         var view = View(SubtitleLook.YouTube, to: "ar");
@@ -234,7 +279,7 @@ public class SubtitleViewTests
         return view;
     }
 
-    private static (int Left, int Top, int Right, int Bottom) Ink(SubtitleView view)
+    private static (byte[] Pixels, int Width) Pixels(SubtitleView view)
     {
         view.Measure(new Size(view.Width, view.Height));
         view.Arrange(new Rect(0, 0, view.Width, view.Height));
@@ -244,6 +289,13 @@ public class SubtitleViewTests
         picture.Render(view);
         var pixels = new byte[width * height * 4];
         picture.CopyPixels(pixels, width * 4, 0);
+        return (pixels, width);
+    }
+
+    private static (int Left, int Top, int Right, int Bottom) Ink(SubtitleView view)
+    {
+        var (pixels, width) = Pixels(view);
+        int height = pixels.Length / 4 / width;
         int left = width, top = height, right = 0, bottom = 0;
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)

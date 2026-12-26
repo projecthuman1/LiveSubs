@@ -7,7 +7,7 @@ namespace LiveSubs.App.Overlay;
 /// <summary>How the subtitles look, in WPF units. All distances grow with the text size.</summary>
 public sealed record SubtitleStyle(
     SubtitleLook Look, double FontSize, string FontFamily, Color TextColor, Color OriginalColor, double BoxOpacity,
-    bool ShowOriginal, string From, string To)
+    bool ShowOriginal, string From, string To, bool SpeakerColors = true)
 {
     public const double OriginalScale = 0.72;
     public const int TranslationLines = 2, EarlierLines = 2;
@@ -19,6 +19,9 @@ public sealed record SubtitleStyle(
     public double PadX => FontSize * (Look == SubtitleLook.YouTube ? 0.32 : 0.15);
 
     public double SizeOf(bool original) => original ? FontSize * OriginalScale : FontSize;
+
+    public Color ColorOf(bool original, int speaker) => !SpeakerColors ? (original ? OriginalColor : TextColor)
+        : original ? new SpeakerColours(TextColor, OriginalColor).OfOriginal(speaker) : new SpeakerColours(TextColor, OriginalColor).OfTranslation(speaker);
 
     /// <summary>Fixed per language, so a line never changes height while it grows.</summary>
     public double LineHeight(bool original) =>
@@ -43,8 +46,10 @@ public sealed record SubtitleStyle(
     }
 
     public static SubtitleStyle Create(AppSettings s, double fontSize) => new(
-        s.Look, fontSize, s.FontFamily, Parse(s.TextColor, Colors.White), Parse(s.OriginalColor, Color.FromRgb(0xD0, 0xD0, 0xD0)),
-        Math.Clamp(s.BoxOpacity, 0, 1), s.ShowOriginal, s.From, s.To);
+        s.Look, fontSize, s.FontFamily, ColoursOf(s).Translation, ColoursOf(s).Original,
+        Math.Clamp(s.BoxOpacity, 0, 1), s.ShowOriginal, s.From, s.To, s.SpeakerColors);
+
+    public static SpeakerColours ColoursOf(AppSettings s) => new(Parse(s.TextColor, Colors.White), Parse(s.OriginalColor, Color.FromRgb(0xD0, 0xD0, 0xD0)));
 
     private static Color Parse(string? text, Color fallback)
     {

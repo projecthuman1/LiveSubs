@@ -43,6 +43,8 @@ public sealed class Shell : IAsyncDisposable
             LineChanged?.Invoke(line);
         });
         Host.LineFinished += (line, saved) => _dispatcher.BeginInvoke(() => LineFinished?.Invoke(line, saved));
+        Host.SpeakerFound += (sentence, speaker) => _dispatcher.BeginInvoke(() => Overlay!.SetSpeaker(sentence, speaker));
+        Host.LineCorrected += line => _dispatcher.BeginInvoke(() => LineCorrected?.Invoke(line));
 
         Overlay = new OverlayController(settings, Changed);
         _hotkeys = new HotkeyService();
@@ -70,6 +72,7 @@ public sealed class Shell : IAsyncDisposable
     public event Action? StateChanged;
     public event Action<SubtitleLine>? LineChanged;
     public event Action<SubtitleLine, HistoryLine>? LineFinished;
+    public event Action<HistoryLine>? LineCorrected;
 
     public Task ToggleAsync() => IsRunning ? Host.StopAsync() : Host.StartAsync(Settings);
 

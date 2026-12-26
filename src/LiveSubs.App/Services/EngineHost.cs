@@ -51,6 +51,7 @@ public sealed class EngineHost(IHistoryStore history, IEngineParts parts, Func<b
     private long _lastId;
     private long _idOffset;
     private Task _saving = Task.CompletedTask;
+    private readonly Queue<(long Sentence, HistoryLine Line)> _justSaved = [];  // only touched by the saving tasks, one after another
     private long _unsavedId;
     private (string From, string To, string Source)? _sessionKey;
     private string _sourceName = "";
@@ -76,6 +77,10 @@ public sealed class EngineHost(IHistoryStore history, IEngineParts parts, Func<b
     public event Action<SubtitleLine>? LineChanged;
     /// <summary>A sentence is finished. Id is negative when the history is switched off.</summary>
     public event Action<SubtitleLine, HistoryLine>? LineFinished;
+    /// <summary>It became known who said a sentence that is finished already.</summary>
+    public event Action<long, int>? SpeakerFound;
+    /// <summary>The same for a line that LineFinished gave out before, once it is saved.</summary>
+    public event Action<HistoryLine>? LineCorrected;
 
     public Task StartAsync(AppSettings settings) => AskAsync(EngineWish.Of(settings));
     public Task StopAsync() => AskAsync(null);
@@ -199,6 +204,7 @@ public sealed class EngineHost(IHistoryStore history, IEngineParts parts, Func<b
         _notice = null;
         var run = parts.Run(wish, plan, _speech!.Value.Engine, translator);
         run.LineChanged += OnLine;
+        run.SpeakerFound += OnSpeaker;
         run.Problem += OnProblem;
         run.ProblemEnded += OnProblemEnded;
         (_run, _running, _runEnds) = (run, wish, ct);
@@ -289,6 +295,7 @@ public sealed class EngineHost(IHistoryStore history, IEngineParts parts, Func<b
             await _runTask.ConfigureAwait(false);
             await EndQuietlyAsync(run).ConfigureAwait(false);
             run.LineChanged -= OnLine;
+            run.SpeakerFound -= OnSpeaker;
             run.Problem -= OnProblem;
             run.ProblemEnded -= OnProblemEnded;
             // Stopped in the middle of a sentence: keep what is there.
@@ -351,6 +358,26 @@ public sealed class EngineHost(IHistoryStore history, IEngineParts parts, Func<b
         else LineChanged?.Invoke(line);
     }
 
+    private void OnSpeaker((long Sentence, int Speaker) found)
+    {
+        long sentence;
+        lock (_lineSync)
+        {
+            sentence = found.Sentence + _idOffset;
+            _saving = CorrectAsync(_saving, sentence, found.Speaker);
+        }
+        SpeakerFound?.Invoke(sentence, found.Speaker);
+    }
+
+    private async Task CorrectAsync(Task before, long sentence, int speaker)
+    {
+        await before.ConfigureAwait(false);
+        if (_justSaved.FirstOrDefault(s => s.Sentence == sentence).Line is not { } line) return;
+        try { if (line.Id > 0) await history.SetSpeakerAsync(line.Id, speaker).ConfigureAwait(false); }
+        catch (Exception e) { Log.Error("Could not save who said a line", e); }
+        LineCorrected?.Invoke(line with { Speaker = speaker });
+    }
+
     private void Finish(SubtitleLine line)
     {
         LineChanged?.Invoke(line);
@@ -379,7 +406,10 @@ public sealed class EngineHost(IHistoryStore history, IEngineParts parts, Func<b
                 OnNotice("The history cannot be saved right now. The subtitles go on.");
             }
         }
-        LineFinished?.Invoke(line, saved ?? new HistoryLine(--_unsavedId, 0, DateTimeOffset.Now, line.Start, line.End, line.Original, line.Translation));
+        saved ??= new HistoryLine(--_unsavedId, 0, DateTimeOffset.Now, line.Start, line.End, line.Original, line.Translation) { Speaker = line.Speaker };
+        _justSaved.Enqueue((line.SentenceId, saved));
+        if (_justSaved.Count > 10) _justSaved.Dequeue();
+        LineFinished?.Invoke(line, saved);
 
         async Task<HistoryLine> AppendAsync()
         {

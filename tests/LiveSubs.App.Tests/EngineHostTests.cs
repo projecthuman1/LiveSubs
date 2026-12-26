@@ -52,6 +52,45 @@ public class EngineHostTests
     }
 
     [Fact]
+    public async Task Who_speaks_is_saved_also_when_it_is_known_after_the_line()
+    {
+        await using var host = Host();
+        List<(long, int)> found = [];
+        List<HistoryLine> corrected = [];
+        host.SpeakerFound += (s, n) => { lock (found) found.Add((s, n)); };
+        host.LineCorrected += l => { lock (corrected) corrected.Add(l); };
+        await host.StartAsync(_settings);
+        Assert.True(_parts.Runs[0].Wish.Speakers);
+        _parts.Runs[0].Say(1, "Eins.", "One.", true, speaker: 1);
+        await host.StopAsync();
+        await host.StartAsync(_settings);
+        _parts.Runs[1].Say(1, "Zwei.", "Two.", true);       // counts from 1 again, for the rest of the app it is number 2
+        _parts.Runs[1].Find(1, 2);
+        await Until(() => { lock (corrected) return corrected.Count == 1; });
+        Assert.Equal([(2L, 2)], found);
+        Assert.Equal([("Eins.", 1), ("Zwei.", 2)], _history.Lines.Select(l => (l.Original, l.Speaker)));
+        Assert.Equal(_history.Lines[1], corrected[0]);
+
+        _history.Broken = true;
+        _parts.Runs[1].Say(2, "Drei.", "Three.", true);
+        _parts.Runs[1].Find(2, 1);
+        await Until(() => { lock (corrected) return corrected.Count == 2; });
+        Assert.Equal((1, true), (corrected[1].Speaker, corrected[1].Id < 0));
+    }
+
+    [Fact]
+    public async Task Switching_the_speaker_colours_off_ends_the_work_for_them()
+    {
+        await using var host = Host();
+        await host.StartAsync(_settings);
+        _settings.SpeakerColors = false;
+        await host.ApplyAsync(_settings);
+        Assert.False(_parts.Runs[^1].Wish.Speakers);
+        Assert.Equal(2, _parts.Runs.Count);
+        Assert.Equal(1, _parts.Count("load Parakeet"));
+    }
+
+    [Fact]
     public async Task Trouble_with_the_sound_is_told_until_it_is_over()
     {
         await using var host = Host();

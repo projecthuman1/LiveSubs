@@ -8,7 +8,10 @@ public enum TranslateKind { None, GraphicsCard, Processor }
 /// <summary>The part of the settings that needs a new pipeline when it changes. A copy, because AppSettings keeps changing.</summary>
 public sealed record EngineWish(string From, string To, AudioSourceSpec Source, SubtitlePace Pace, SpeechChoice Speech, TranslateChoice Translate, string ModelRoot)
 {
-    public static EngineWish Of(AppSettings s) => new(s.From, s.To, s.Source, s.Pace, s.Speech, s.Translate, AppPaths.Models(s));
+    /// <summary>Find out who is speaking.</summary>
+    public bool Speakers { get; init; }
+
+    public static EngineWish Of(AppSettings s) => new(s.From, s.To, s.Source, s.Pace, s.Speech, s.Translate, AppPaths.Models(s)) { Speakers = s.SpeakerColors };
 }
 
 /// <summary>What will really run. From is null for "detect it".</summary>

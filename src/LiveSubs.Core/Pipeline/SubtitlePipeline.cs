@@ -1,13 +1,14 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using LiveSubs.Core.Speakers;
 
 namespace LiveSubs.Core.Pipeline;
 
 /// <summary>
 /// Sound in, subtitle lines out. One background thread owns all state and raises all events; the segmenter and the
 /// translator run elsewhere and only post their results to it, so there is nothing to lock.
-/// The source, segmenter and translator belong to the caller: they are not loaded or disposed here.
+/// The source, segmenter, translator and speaker listener belong to the caller: they are not loaded or disposed here.
 /// </summary>
 public sealed class SubtitlePipeline : IAsyncDisposable
 {
@@ -19,6 +20,7 @@ public sealed class SubtitlePipeline : IAsyncDisposable
     private readonly IAudioSource _source;
     private readonly ISegmenter _segmenter;
     private readonly ITranslator? _translator;
+    private readonly SpeakerListener? _speakers;
     private readonly PipelineOptions _options;
     private readonly TranslationPlanner _planner;
 
@@ -38,17 +40,21 @@ public sealed class SubtitlePipeline : IAsyncDisposable
     private TimeSpan _speechDeadline = TimeSpan.MaxValue, _deadline = TimeSpan.MaxValue;
 
     /// <param name="translator">May be null only when From and To are the same.</param>
-    public SubtitlePipeline(IAudioSource source, ISegmenter segmenter, ITranslator? translator, PipelineOptions options)
+    /// <param name="speakers">Finds out who is speaking, or null. No line ever waits for it.</param>
+    public SubtitlePipeline(IAudioSource source, ISegmenter segmenter, ITranslator? translator, PipelineOptions options, SpeakerListener? speakers = null)
     {
         if (translator is null && !options.SameLanguage) throw new ArgumentNullException(nameof(translator));
-        (_source, _segmenter, _translator, _options) = (source, segmenter, translator, options);
+        (_source, _segmenter, _translator, _options, _speakers) = (source, segmenter, translator, options, speakers);
         _planner = new TranslationPlanner(options, line => Raise(LineChanged, line), text => Raise(Problem, text),
-            () => Raise(TranslationIsBack));
+            () => Raise(TranslationIsBack), (sentence, speaker) => Raise(SpeakerFound, (sentence, speaker)));
     }
 
     /// <summary>Raised in order from one background thread. Every sentence gives exactly one line with IsFinal, and
     /// nothing after it. Revision counts the lines of a sentence. A final with empty Original takes back a wrong draft.</summary>
     public event Action<SubtitleLine>? LineChanged;
+
+    /// <summary>The speaker of a sentence whose final line is already out. Same thread as LineChanged.</summary>
+    public event Action<(long Sentence, int Speaker)>? SpeakerFound;
 
     /// <summary>Plain-English text for the user, also passed on from the sound source. Same thread as LineChanged.</summary>
     public event Action<string>? Problem;
@@ -85,7 +91,9 @@ public sealed class SubtitlePipeline : IAsyncDisposable
     private void Work()
     {
         void Forward(string text) => _inbox.Add(() => Raise(Problem, text));
+        void Speaks(long sentence, int speaker) => _inbox.Add(() => _planner.Speaker(sentence, speaker));
         _source.Faulted += Forward;
+        if (_speakers is not null) _speakers.Found += Speaks;
         try
         {
             using var onStop = _stop.Token.Register(() => _inbox.Add(BeginStop));
@@ -109,6 +117,7 @@ public sealed class SubtitlePipeline : IAsyncDisposable
         }
         catch (Exception e) { _failure = e; }
         _source.Faulted -= Forward;
+        if (_speakers is not null) _speakers.Found -= Speaks;
         _ = _abort.CancelAsync(); // async, so that a slow cancel handler cannot delay the end
         if (_failure is null) _finished.SetResult();
         else _finished.SetException(_failure);
@@ -137,7 +146,10 @@ public sealed class SubtitlePipeline : IAsyncDisposable
         try
         {
             await foreach (var update in _segmenter.RunAsync(SoundUntilStop(_abort.Token), _abort.Token).ConfigureAwait(false))
+            {
                 _inbox.Add(() => { if (!_speechEnded) _planner.Caption(update); });
+                _speakers?.Follow(update);      // after that, so the planner knows the sentence when the answer comes
+            }
         }
         catch (Exception e) { failure = e; }
         _inbox.Add(() => EndSpeech(failure));
@@ -152,6 +164,7 @@ public sealed class SubtitlePipeline : IAsyncDisposable
         {
             try { if (both.IsCancellationRequested || !await chunks.MoveNextAsync().ConfigureAwait(false)) yield break; }
             catch (Exception) when (both.IsCancellationRequested) { yield break; }
+            _speakers?.Hear(chunks.Current);
             yield return chunks.Current;
         }
     }

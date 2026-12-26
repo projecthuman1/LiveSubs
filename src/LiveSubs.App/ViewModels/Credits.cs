@@ -17,6 +17,7 @@ public static class Credits
         new("Firefox Translations, translation on the processor", "Mozilla", "MPL 2.0", "https://github.com/mozilla/translations"),
         new("Whisper large-v3 turbo, speech recognition for all languages", "OpenAI, with whisper.cpp and Whisper.net", "MIT", "https://github.com/openai/whisper"),
         new("Silero VAD, tells speech from other sound", "Silero Team", "MIT", "https://github.com/snakers4/silero-vad"),
+        new("CAM++, tells speakers apart", "WeSpeaker, trained on VoxCeleb, converted to ONNX for sherpa-onnx", "CC BY 4.0", "https://github.com/wenet-e2e/wespeaker"),
         new("llama.cpp, runs the translation", "Georgi Gerganov and contributors", "MIT", "https://github.com/ggml-org/llama.cpp"),
         new("sherpa-onnx, runs the speech recognition", "The k2-fsa project", "Apache 2.0", "https://github.com/k2-fsa/sherpa-onnx"),
         new("BergamotTranslatorSharp, runs the Mozilla translation", "Its contributors", "MPL 2.0", "https://www.nuget.org/packages/BergamotTranslatorSharp"),

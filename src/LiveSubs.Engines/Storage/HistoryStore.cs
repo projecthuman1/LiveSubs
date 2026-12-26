@@ -64,7 +64,7 @@ public sealed class HistoryStore : IHistoryStore
                 CREATE TABLE IF NOT EXISTS lines(
                     id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
                     at INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL,
-                    original TEXT NOT NULL, translation TEXT NOT NULL);
+                    original TEXT NOT NULL, translation TEXT NOT NULL, speaker INTEGER NOT NULL DEFAULT 0);
                 CREATE INDEX IF NOT EXISTS lines_by_session ON lines(session_id, id);
                 CREATE VIRTUAL TABLE IF NOT EXISTS lines_index USING fts5(
                     original, translation, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 0');
@@ -77,6 +77,9 @@ public sealed class HistoryStore : IHistoryStore
                 UPDATE sessions SET ended = (SELECT MAX(at) FROM lines WHERE session_id = sessions.id) WHERE ended IS NULL;
                 COMMIT;
                 """);
+            // From before 0.4. Older versions name the columns they use, so they can still open the file afterwards.
+            using (var old = Command(db, "SELECT COUNT(*) FROM pragma_table_info('lines') WHERE name = 'speaker'", []))
+                if ((long)old.ExecuteScalar()! == 0) Run(db, "ALTER TABLE lines ADD COLUMN speaker INTEGER NOT NULL DEFAULT 0");
             db.CreateFunction<string, string, string, bool>("contains_all", ContainsAll, isDeterministic: true);
             return db;
         }
@@ -107,16 +110,20 @@ public sealed class HistoryStore : IHistoryStore
         if (Scalar("SELECT COUNT(*) FROM sessions WHERE id = $id", ("$id", session)) == 0)
             throw new InvalidOperationException($"History session {session} does not exist (any more).");
         var id = Scalar("""
-            INSERT INTO lines(session_id, at, start_ms, end_ms, original, translation)
-            VALUES ($session, $at, $start, $end, $original, $translation) RETURNING id
+            INSERT INTO lines(session_id, at, start_ms, end_ms, original, translation, speaker)
+            VALUES ($session, $at, $start, $end, $original, $translation, $speaker) RETURNING id
             """,
             ("$session", session), ("$at", at), ("$start", (long)line.Start.TotalMilliseconds), ("$end", (long)line.End.TotalMilliseconds),
-            ("$original", line.Original), ("$translation", line.Translation));
+            ("$original", line.Original), ("$translation", line.Translation), ("$speaker", line.Speaker));
         Run(_db, "INSERT INTO lines_index(rowid, original, translation) VALUES ($id, $original, $translation)",
             ("$id", id), ("$original", SearchText.Fold(line.Original)), ("$translation", SearchText.Fold(line.Translation)));
         transaction.Commit();
-        return new HistoryLine(id, session, FromUnix(at), line.Start, line.End, line.Original, line.Translation);
+        return new HistoryLine(id, session, FromUnix(at), line.Start, line.End, line.Original, line.Translation) { Speaker = line.Speaker };
     });
+
+    /// <summary>Does nothing when the line was deleted in the meantime.</summary>
+    public Task SetSpeakerAsync(long line, int speaker) => InTurn(() =>
+        Run(_db, "UPDATE lines SET speaker = $speaker WHERE id = $id", ("$speaker", speaker), ("$id", line)));
 
     /// <summary>Newest first.</summary>
     public Task<IReadOnlyList<SessionInfo>> SessionsAsync() => InTurn(ReadSessions);
@@ -215,9 +222,9 @@ public sealed class HistoryStore : IHistoryStore
             r.GetString(3), r.GetString(4), r.GetString(5), r.GetInt32(6)));
 
     private IReadOnlyList<HistoryLine> ReadLines(string where, params (string, object?)[] values) => Read(
-        "SELECT id, session_id, at, start_ms, end_ms, original, translation FROM lines WHERE " + where,
+        "SELECT id, session_id, at, start_ms, end_ms, original, translation, speaker FROM lines WHERE " + where,
         r => new HistoryLine(r.GetInt64(0), r.GetInt64(1), FromUnix(r.GetInt64(2)), TimeSpan.FromMilliseconds(r.GetInt64(3)),
-            TimeSpan.FromMilliseconds(r.GetInt64(4)), r.GetString(5), r.GetString(6)), values);
+            TimeSpan.FromMilliseconds(r.GetInt64(4)), r.GetString(5), r.GetString(6)) { Speaker = r.GetInt32(7) }, values);
 
     private List<T> Read<T>(string sql, Func<SqliteDataReader, T> row, params (string, object?)[] values)
     {

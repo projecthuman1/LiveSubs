@@ -25,6 +25,9 @@ public partial class UiTests
 {
     private const double FilmWidth = 1280, FilmHeight = 720, Corner = 14;
 
+    /// <summary>Two people take turns.</summary>
+    private static int Who(long sentence) => sentence % 2 == 0 ? 2 : 1;
+
     [PagePicturesFact]
     public Task Page_the_moving_subtitles() => OnUi(() =>
     {
@@ -55,7 +58,7 @@ public partial class UiTests
         var frames = new List<(BitmapSource, double)>();
         foreach (var (seconds, original, translation, growing, id, earlier) in steps)
         {
-            view.SetText(new PresenterFrame(original, translation, true, growing) { Id = id, Earlier = [.. earlier.Select(e => new EarlierSentence(e.Item1, e.Item2))] });
+            view.SetText(new PresenterFrame(original, translation, true, growing) { Id = id, Speaker = Who(id), Earlier = [.. earlier.Select(e => new EarlierSentence(e.Item1, e.Item2) { Speaker = Who(e.Item1) })] });
             frames.Add((Film(film, draw => draw.DrawRectangle(Picture(view), null, new((FilmWidth - view.Width) / 2, 652 - view.Height, view.Width, view.Height)), 1), seconds));
         }
         MovingPng.Save(Page("live.png"), frames);
@@ -117,10 +120,10 @@ public partial class UiTests
         long id = 0;
         foreach (var (original, translation) in said)
         {
-            parts.Runs[0].Say(++id, original, translation, true);
+            parts.Runs[0].Say(++id, original, translation, true, Who(id));
             await Task.Delay(TimeSpan.FromSeconds(1.6 + original.Length * 0.03));
         }
-        parts.Runs[0].Say(++id, "Das hast du vor zwanzig Jahren auch", "You said that twenty years ago", false);
+        parts.Runs[0].Say(++id, "Das hast du vor zwanzig Jahren auch", "You said that twenty years ago", false, Who(id));
         await Task.Delay(600);
         await Both("window", window.MainPage);
 

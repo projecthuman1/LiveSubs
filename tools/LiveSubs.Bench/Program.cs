@@ -1,6 +1,7 @@
 // Developer tool.  record <seconds> <file.wav>          saves what the PC plays now (16 kHz mono)
 //                  words <file.wav> <from s> <to s>     one plain decode, for comparing
 //                  run <file.wav> [from] [to] [show]    replays it in real time through the whole chain, silently
+//                      [nospeakers]                     without finding out who speaks, to see what that costs
 //                  trace <folder> <file.wav>...         the same for German to English, and saves what went to the display (.trace)
 //                  replay <file.trace>...               what a reader gets of that, old presenter against new, without engines;
 //                                                       also made-up quick dialogue ("stall": the translator hangs for 12 s). show:talk:new prints that screen
@@ -10,6 +11,7 @@ using System.Text;
 using LiveSubs.Core;
 using LiveSubs.Core.Live;
 using LiveSubs.Core.Pipeline;
+using LiveSubs.Core.Speakers;
 using LiveSubs.Engines.Audio;
 using LiveSubs.Engines.Speech;
 using LiveSubs.Engines.Translate;
@@ -23,7 +25,7 @@ var threads = int.Parse(Environment.GetEnvironmentVariable("LIVESUBS_THREADS") ?
 if (args is ["record", var seconds, var file]) await Record(int.Parse(seconds), file);
 else if (args is ["speed", "cost", var sound]) await SpeedTest.Measure(sound, models);
 else if (args is ["speed", ..]) await SpeedTest.Run(args[1..], models, native);
-else if (args is ["run", ..]) await Run(args[1], args.ElementAtOrDefault(2) ?? "de", args.ElementAtOrDefault(3) ?? "en", args.Contains("show"));
+else if (args is ["run", ..]) await Run(args[1], args.ElementAtOrDefault(2) ?? "de", args.ElementAtOrDefault(3) ?? "en", args.Contains("show"), !args.Contains("nospeakers"));
 else if (args is ["trace", ..]) await Traces.Record(models, native, threads, args[1], args[2..]);
 else if (args is ["replay", ..]) Replay.Run(args[1..]);
 else if (args is ["words", var clip, var a, var b])
@@ -47,7 +49,7 @@ else if (args is ["words", var clip, var a, var b])
     }
     Console.WriteLine();
 }
-else Console.WriteLine("words <file.wav> <from s> <to s> | record <seconds> <file.wav> | run <file.wav> [from] [to] [show] | speed <file.wav> ... [setting=value ...] | trace <folder> <file.wav>... | replay <file.trace>... [show:<name>:<old|new|top>]");
+else Console.WriteLine("words <file.wav> <from s> <to s> | record <seconds> <file.wav> | run <file.wav> [from] [to] [show] [nospeakers] | speed <file.wav> ... [setting=value ...] | trace <folder> <file.wav>... | replay <file.trace>... [show:<name>:<old|new|top>]");
 
 static async Task Record(int seconds, string file)
 {
@@ -64,7 +66,7 @@ static async Task Record(int seconds, string file)
     Console.WriteLine($"{all.Count / 16000.0:0.0} s, peak {all.Select(Math.Abs).DefaultIfEmpty().Max():0.000}");
 }
 
-async Task Run(string wav, string from, string to, bool show)
+async Task Run(string wav, string from, string to, bool show, bool who)
 {
     await using var speech = new ParakeetEngine(Path.Combine(models, "parakeet-ultra"), threads);
     await using var translator = new LlamaTranslator(Path.Combine(native, "llama"), Path.Combine(models, "hy-mt3", "Hy-MT3-1.8B-Q4_K_M.gguf"));
@@ -76,7 +78,11 @@ async Task Run(string wav, string from, string to, bool show)
     using var vad = new SileroVad(Path.Combine(native, "assets", "silero_vad.onnx"));
     var segmenter = new LiveSegmenter(show ? new Traced(speech) : speech, vad, new LiveSegmenterOptions { Language = from });
     segmenter.DecodeFailed += e => Console.WriteLine("decode failed: " + e.Message);
-    await using var pipeline = new SubtitlePipeline(source, segmenter, translator, new PipelineOptions { From = from, To = to });
+    using var speakers = who ? new SpeakerListener(() => new VoicePrints(Path.Combine(native, "assets", "voice-prints.onnx"))) : null;
+    if (speakers is not null) speakers.Failed += e => Console.WriteLine("speakers failed: " + e.Message);
+    await using var pipeline = new SubtitlePipeline(source, segmenter, translator, new PipelineOptions { From = from, To = to }, speakers);
+    int late = 0;
+    pipeline.SpeakerFound += found => { late++; Console.WriteLine($"    (speaker {found.Speaker} for sentence {found.Sentence}, after its final line)"); };
 
     var clock = Stopwatch.StartNew();
     var cpu = Process.GetCurrentProcess().TotalProcessorTime;
@@ -99,12 +105,14 @@ async Task Run(string wav, string from, string to, bool show)
         if (show && !line.IsFinal) Console.WriteLine($"   {now,6:0.0}  {line.Original}  =>  {line.Translation}");
         if (!line.IsFinal || line.Original.Length == 0) return;
         finalDelay.Add(now - line.End.TotalSeconds);
-        Console.WriteLine($"[{line.Start.TotalSeconds,6:0.0}-{line.End.TotalSeconds,6:0.0}] first +{first.GetValueOrDefault(line.SentenceId) - line.Start.TotalSeconds:0.0} final +{now - line.End.TotalSeconds:0.0}\n    {line.Original}\n    {line.Translation}");
+        Console.WriteLine($"[{line.Start.TotalSeconds,6:0.0}-{line.End.TotalSeconds,6:0.0}] first +{first.GetValueOrDefault(line.SentenceId) - line.Start.TotalSeconds:0.0} final +{now - line.End.TotalSeconds:0.0}\n    {line.Speaker}: {line.Original}\n    {line.Translation}");
     };
     await pipeline.RunAsync(default);
     Console.WriteLine($"on screen: {Middle(behind)} behind the voice; new text every: {Middle(still)}, longest {still.DefaultIfEmpty().Max():0.0} s");
     var used = (Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalSeconds / clock.Elapsed.TotalSeconds;
-    Console.WriteLine($"sentence by sentence: appears after its start: {Middle(firstDelay)}; finished after it ends: {Middle(finalDelay)}; {used:0.0} cores");
+    Console.WriteLine($"sentence by sentence: appears after its start: {Middle(firstDelay)}; finished after it ends: {Middle(finalDelay)}; {used:0.00} cores");
+    Process.GetCurrentProcess().Refresh();
+    Console.WriteLine($"average: first {firstDelay.Average():0.000} s, finished {finalDelay.Average():0.000} s; memory {Process.GetCurrentProcess().PrivateMemorySize64 / 1e6:0} MB; {late} speakers known only after the final line");
 }
 
 static string Middle(List<double> v)

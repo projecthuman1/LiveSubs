@@ -43,6 +43,13 @@ public interface IVad : IDisposable
     void Reset();
 }
 
+/// <summary>What a voice sounds like, as a list of numbers. Two prints of the same person point the same way.</summary>
+public interface IVoicePrints : IDisposable
+{
+    /// <summary>16 kHz mono speech, better more than a second of it. The result has length 1. Not called concurrently.</summary>
+    float[] Of(float[] sound);
+}
+
 /// <summary>One sentence as it grows. Same SentenceId until IsFinal; Revision rises by one each time.
 /// Committed text no longer changes; Tail is a guess that may change. Final has an empty Tail, and it can be shorter than Committed
 /// was: when a full stop comes out late, the rest moves on to the next sentence.</summary>
@@ -73,12 +80,20 @@ public interface ITranslator : IAsyncDisposable
 // ---------- Output ----------
 
 /// <summary>What the overlay and history show. Translation of a draft may lag Original.</summary>
-public sealed record SubtitleLine(long SentenceId, int Revision, string Original, string Translation, bool IsFinal, TimeSpan Start, TimeSpan End);
+public sealed record SubtitleLine(long SentenceId, int Revision, string Original, string Translation, bool IsFinal, TimeSpan Start, TimeSpan End)
+{
+    /// <summary>Who says it: 1 for the first person heard, 2 for the next. 0 when that is not known (yet).</summary>
+    public int Speaker { get; init; }
+}
 
 // ---------- History ----------
 
 public sealed record SessionInfo(long Id, DateTimeOffset Started, DateTimeOffset? Ended, string From, string To, string Source, int LineCount);
-public sealed record HistoryLine(long Id, long SessionId, DateTimeOffset At, TimeSpan Start, TimeSpan End, string Original, string Translation);
+public sealed record HistoryLine(long Id, long SessionId, DateTimeOffset At, TimeSpan Start, TimeSpan End, string Original, string Translation)
+{
+    /// <summary>As in SubtitleLine. Begins at 1 again each time listening starts.</summary>
+    public int Speaker { get; init; }
+}
 public enum ExportFormat { Txt, Srt, Csv }
 public enum ExportText { Both, Translation, Original }
 
@@ -87,6 +102,8 @@ public interface IHistoryStore : IDisposable
     Task<long> StartSessionAsync(string from, string to, string source);
     Task EndSessionAsync(long session);
     Task<HistoryLine> AppendAsync(long session, SubtitleLine line);
+    /// <summary>For a line that was saved before its speaker was known.</summary>
+    Task SetSpeakerAsync(long line, int speaker);
     Task<IReadOnlyList<SessionInfo>> SessionsAsync();
     /// <summary>query null/empty = all, oldest first; with a query the newest first. session null = every session.</summary>
     Task<IReadOnlyList<HistoryLine>> SearchAsync(string? query, long? session, int skip, int take);

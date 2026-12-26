@@ -83,7 +83,7 @@ Copy-Item (Join-Path $repo 'licenses') $publish -Recurse
 # A missing native file would only show up on someone else's PC, so check here.
 $needed = 'LiveSubs.exe', 'coreclr.dll', 'wpfgfx_cor3.dll', 'onnxruntime.dll', 'sherpa-onnx-c-api.dll', 'bergamot.dll', 'e_sqlite3.dll',
     'runtimes\win-x64\whisper.dll', 'runtimes\vulkan\win-x64\whisper.dll', 'runtimes\vulkan\win-x64\ggml-vulkan-whisper.dll',
-    'assets\silero_vad.onnx', 'llama\llama-server.exe', 'llama\ggml-vulkan.dll', 'llama\LICENSE-LLVM-OpenMP', 'LICENSE',
+    'assets\silero_vad.onnx', 'assets\voice-prints.onnx', 'llama\llama-server.exe', 'llama\ggml-vulkan.dll', 'llama\LICENSE-LLVM-OpenMP', 'LICENSE',
     'THIRD-PARTY-NOTICES.md'
 $needed += Get-ChildItem (Join-Path $repo 'licenses') | ForEach-Object { "licenses\$($_.Name)" }
 $missing = @($needed | Where-Object { -not (Test-Path (Join-Path $publish $_)) })

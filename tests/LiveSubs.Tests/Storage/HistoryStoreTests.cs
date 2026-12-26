@@ -1,5 +1,6 @@
 using LiveSubs.Core;
 using LiveSubs.Engines.Storage;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace LiveSubs.Tests.Storage;
@@ -36,6 +37,47 @@ public sealed class HistoryStoreTests : TempFolder
         Assert.Equal((id, "de", "en", "All sound", 2), (session.Id, session.From, session.To, session.Source, session.LineCount));
         Assert.InRange(DateTimeOffset.Now - session.Started, TimeSpan.Zero, TimeSpan.FromMinutes(1));
         Assert.True(session.Ended >= session.Started);
+    }
+
+    [Fact]
+    public async Task Who_said_it_is_kept_also_when_it_is_known_later()
+    {
+        using var store = new HistoryStore(DbFile);
+        var id = await store.StartSessionAsync("de", "en", "x");
+        var first = await store.AppendAsync(id, Line("Hallo") with { Speaker = 2 });
+        var second = await store.AppendAsync(id, Line("Tag"));
+        Assert.Equal((2, 0), (first.Speaker, second.Speaker));
+        await store.SetSpeakerAsync(second.Id, 1);
+        await store.SetSpeakerAsync(12345, 7);      // deleted in the meantime
+        Assert.Equal([2, 1], (await store.SearchAsync(null, id, 0, 10)).Select(l => l.Speaker));
+    }
+
+    [Fact]
+    public async Task A_history_from_before_the_speakers_can_still_be_used()
+    {
+        // As version 0.3 made it.
+        using (var db = new SqliteConnection($"Data Source={DbFile};Pooling=False"))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, started INTEGER NOT NULL, ended INTEGER,
+                    from_lang TEXT NOT NULL, to_lang TEXT NOT NULL, source TEXT NOT NULL);
+                CREATE TABLE lines(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+                    at INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, original TEXT NOT NULL, translation TEXT NOT NULL);
+                INSERT INTO sessions VALUES (1, 1000, 2000, 'de', 'en', 'x');
+                INSERT INTO lines VALUES (1, 1, 1500, 0, 1000, 'Hallo', 'Hello');
+                """;
+            command.ExecuteNonQuery();
+        }
+        for (int run = 0; run < 2; run++)
+        {
+            using var store = new HistoryStore(DbFile);
+            Assert.Null(store.CannotSave);
+            var old = (await store.SearchAsync(null, 1, 0, 1))[0];
+            Assert.Equal(("Hallo", "Hello", 0), (old.Original, old.Translation, old.Speaker));
+            Assert.Equal(3, (await store.AppendAsync(1, Line("Neu") with { Speaker = 3 })).Speaker);
+        }
     }
 
     [Fact]

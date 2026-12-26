@@ -22,9 +22,13 @@ What it must do (these come first):
 LiveSubs.Core.Live
   LiveSegmenter(ISpeechEngine engine, IVad vad, LiveSegmenterOptions options) : ISegmenter
   LiveSegmenterOptions { string? Language; ... tunables }         TextFilters (static)
+LiveSubs.Core.Speakers
+  SpeakerTracker(SpeakerOptions)                                  pure: voice prints in, numbers of people out
+  SpeakerListener(Func<IVoicePrints> open) : IDisposable          its thread; Hear(AudioChunk), Follow(CaptionUpdate), event Found
 LiveSubs.Core.Pipeline
-  SubtitlePipeline(IAudioSource, ISegmenter, ITranslator, PipelineOptions) : IAsyncDisposable
+  SubtitlePipeline(IAudioSource, ISegmenter, ITranslator, PipelineOptions, SpeakerListener? = null) : IAsyncDisposable
      Task RunAsync(CancellationToken); event Action<SubtitleLine> LineChanged; event Action<string> Problem;
+     event Action<(long Sentence, int Speaker)> SpeakerFound (only for sentences whose final line is out)
      string? TranslationTrouble (null when fine); event Action TranslationIsBack
      PipelineOptions { string? From; string To; SubtitlePace Pace }
   SubtitlePresenter(PresenterOptions, Func<TimeSpan> clock)       pure state machine: which text is on screen now
@@ -38,6 +42,7 @@ LiveSubs.Engines.Audio
 LiveSubs.Engines.Speech
   ParakeetEngine(string modelFolder, int threads = 2) : ISpeechEngine
   WhisperEngine(string modelFile) : ISpeechEngine                 SileroVad(string modelFile) : IVad
+  VoicePrints(string modelFile) : IVoicePrints
 LiveSubs.Engines.Models
   ModelStore(string root) : IModelStore     ModelCatalog (static packs: ParakeetUltra "parakeet-ultra", WhisperTurbo "whisper-turbo",
   HyMt3 "hy-mt3"; static Task<ModelPack?> MozillaPackAsync(from, to, cacheFolder, ct) "mozilla-<from>-<to>")
@@ -52,7 +57,8 @@ LiveSubs.App
   Overlay/OverlayWindow, Overlay/OverlayController(AppSettings, ...), Hotkeys/HotkeyService, MainWindow, SetupWindow,
   Services/EngineHost (builds and runs the pipeline from settings), Services/Log
 ```
-silero_vad.onnx and the llama.cpp folder ship next to the exe: `<app>\assets\silero_vad.onnx`, `<app>\llama\llama-server.exe`.
+Two small models and the llama.cpp folder ship next to the exe: `<app>\assets\silero_vad.onnx`, `<app>\assets\voice-prints.onnx`,
+`<app>\llama\llama-server.exe`.
 For development the script `tools\fetch-native.ps1` fills `third_party\` and the App project copies from there.
 
 ## Live segmentation
@@ -135,6 +141,26 @@ Leaving out the decode in a short pause there, to save time, made the finished t
     on those 2 lines (few drafts, or it had to wait), it is cut after 2 lines and the rest follows like a sentence of its
     own. Both parts are still corrected; the cut stays after the same number of words.
   - Everything goes away 2.5 s after speech stops, 7 s at most without news, but not before it was read.
+
+## Who is speaking
+- Nobody waits for it. `SpeakerListener` has a thread of its own with low priority; it keeps the last 30 s of sound, follows the
+  captions and tells the pipeline a number: 1 for the first person heard, 2 for the next, 0 when nobody can tell. The number goes
+  along with the next line; when the final line is out already it comes as `SpeakerFound`, and the screen and the history are
+  corrected. When the PC cannot keep up, guesses for growing sentences are skipped, finished sentences are not.
+- A sentence is looked at after 0.6 s of speech, each time it has doubled, and when it is finished; never more than its last 6 s.
+  That is about 2 s of sound to look at for each second heard.
+- The voice print is a list of numbers from a small model (WeSpeaker CAM++, 28 MB, ships with the program). It hardly depends on
+  the language: German readers got 0.68-0.93 for the same person and 0.19-0.26 for two; 0.34-0.5 is the limit.
+- `SpeakerTracker` compares it with the average of everybody heard so far. Alike enough: that person. Not alike, and at least 1 s
+  of speech: somebody new. Shorter: whoever is most like it. Only finished sentences are learned from. Numbers begin at 1 with each Start.
+- The first person has the colours of the settings, so with one speaker nothing looks different. The others get colours of their own.
+- Right colour, on live captions of English conversations from VoxConverse (debates, news, talk shows, 2.5 min each): 97.8 % of the time and
+  95.4 % of the sentences on the 10 clips it was tuned on, 96.6 % and 92.6 % on 5 others. The model learned from YouTube too, so some of
+  the voices may be known to it. A sentence that two people share counts for the one who speaks longer.
+- Cost, German clips in real time through the whole chain, 6 runs with and 6 without: finished translation after the end of the sentence
+  1.78 against 1.77 s, first words after its start 1.96 against 2.01 s, 0.04 processor cores and about 80 MB of memory more.
+- Compared: six models on pieces of these conversations. Mixed up at 1 s / 2.5 s of speech: CAM++ 5.5 / 1.0 %, ResNet34 LM
+  about the same but takes more than twice as long, TitaNet and ERes2Net need twice the memory, CAM++ LM and CAM++ of 3D-Speaker are worse when short.
 
 ## Overlay
 - Transparent topmost window, WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, never takes focus, sized to the text. Bottom edge fixed so

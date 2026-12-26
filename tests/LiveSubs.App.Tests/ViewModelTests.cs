@@ -1,4 +1,6 @@
 using System.Net.Http;
+using System.Windows.Media;
+using LiveSubs.App.Overlay;
 using LiveSubs.App.Services;
 using LiveSubs.App.ViewModels;
 using LiveSubs.Core;
@@ -36,6 +38,36 @@ public class ViewModelTests
         Assert.Same(first, Assert.Single(vm.Now));
         Assert.Equal((false, 3L), (first.IsOpen, first.SessionId));
         Assert.Equal("Guten Abend." + Environment.NewLine + "Good evening.", first.CopyText);
+    }
+
+    [Fact]
+    public void Lines_show_who_said_them()
+    {
+        var colours = new SpeakerColours(Colors.White, Colors.LightGray);
+        var vm = new HistoryViewModel(_history, () => null, () => colours);
+        vm.OnLine(Line(1, "Hallo", "Hello"));
+        var row = vm.Now[0];
+        Assert.Equal((null, null), (row.Mark, row.SpeakerName));
+        vm.OnLine(Line(1, "Hallo", "Hello") with { Speaker = 2 });
+        Assert.Equal("Speaker 2", row.SpeakerName);
+        var second = Assert.IsType<SolidColorBrush>(row.Mark).Color;
+        vm.OnFinished(Line(1, "Hallo.", "Hello.", true) with { Speaker = 2 }, Saved(5, 1, "Hallo.", "Hello.") with { Speaker = 2 });
+        Assert.Contains("Speaker 2", row.Spoken);
+        vm.OnCorrected(Saved(5, 1, "Hallo.", "Hello.") with { Speaker = 3 });
+        Assert.Equal("Speaker 3", row.SpeakerName);
+        Assert.NotEqual(second, ((SolidColorBrush)row.Mark!).Color);
+        vm.OnCorrected(Saved(99, 1, "Weg.", "Gone.") with { Speaker = 3 });
+
+        // Rows that are there already follow the settings.
+        var changed = new List<string?>();
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        var third = ((SolidColorBrush)row.Mark!).Color;
+        vm.OnSettings();
+        Assert.Empty(changed);
+        colours = colours with { Translation = colours.OfTranslation(3) };
+        vm.OnSettings();
+        Assert.Equal(["Mark"], changed);
+        Assert.NotEqual(third, ((SolidColorBrush)row.Mark!).Color);
     }
 
     [Fact]

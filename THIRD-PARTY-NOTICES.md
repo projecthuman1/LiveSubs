@@ -24,6 +24,7 @@ The licence texts are at the end and in the folder `licenses`, which is also ins
 | Inside `sherpa-onnx-c-api.dll`: [KISS FFT](https://github.com/mborgerding/kissfft), [hclust-cpp](https://github.com/csukuangfj/hclust-cpp), [Darts-clone](https://github.com/s-yata/darts-clone), [JSON for Modern C++](https://github.com/nlohmann/json), [utf8proc](https://github.com/JuliaStrings/utf8proc) | | BSD-3-Clause, BSD-2-Clause, BSD-3-Clause, MIT, MIT | see `licenses\sherpa-onnx.txt` |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (`onnxruntime.dll`, comes with sherpa-onnx) | 1.28.2 | MIT | Microsoft Corporation. The libraries inside it (Protocol Buffers, Abseil, Eigen, RE2 and more): `licenses\onnxruntime.txt` |
 | [Silero VAD](https://github.com/snakers4/silero-vad) (`silero_vad.onnx`) | | MIT | 2020-present Silero Team |
+| [WeSpeaker CAM++](https://github.com/wenet-e2e/wespeaker) (`voice-prints.onnx`), trained on [VoxCeleb](https://mm.kaist.ac.kr/datasets/voxceleb/), converted to ONNX for sherpa-onnx, used unchanged | | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | The WeSpeaker authors |
 | [Whisper.net](https://github.com/sandrohanea/whisper.net) | 1.9.6 | MIT | 2024 sandrohanea |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (comes with Whisper.net) | | MIT | 2023-2026 The ggml authors |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) (folder `llama`) | b13368 | MIT | 2023-2026 The ggml authors |

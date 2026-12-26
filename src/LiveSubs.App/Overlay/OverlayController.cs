@@ -13,7 +13,7 @@ public sealed class OverlayController : IDisposable
 {
     private static readonly PresenterFrame Sample = new("The original words appear here", "Your subtitles appear here", true, false)
     {
-        Id = long.MinValue, Earlier = [new(long.MinValue + 1, "The sentence before stays here for a moment")]
+        Id = long.MinValue, Speaker = 1, Earlier = [new(long.MinValue + 1, "The sentence before stays here for a moment") { Speaker = 2 }]
     };
     private static readonly TimeSpan SampleTime = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan IdleAfter = TimeSpan.FromSeconds(10);
@@ -60,6 +60,13 @@ public sealed class OverlayController : IDisposable
     {
         _presenter.Push(line);
         _lastNews = _clock.Elapsed;
+        Refresh();
+    });
+
+    /// <summary>It became known who said a sentence that was finished already.</summary>
+    public void SetSpeaker(long sentence, int speaker) => OnUi(() =>
+    {
+        _presenter.SetSpeaker(sentence, speaker);
         Refresh();
     });
 

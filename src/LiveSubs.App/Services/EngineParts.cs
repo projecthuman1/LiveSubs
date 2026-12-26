@@ -2,6 +2,7 @@ using System.IO;
 using LiveSubs.Core;
 using LiveSubs.Core.Live;
 using LiveSubs.Core.Pipeline;
+using LiveSubs.Core.Speakers;
 using LiveSubs.Engines.Audio;
 using LiveSubs.Engines.Models;
 using LiveSubs.Engines.Speech;
@@ -13,6 +14,8 @@ namespace LiveSubs.App.Services;
 public interface ILiveRun : IAsyncDisposable
 {
     event Action<SubtitleLine>? LineChanged;
+    /// <summary>The speaker of a sentence whose final line is already out.</summary>
+    event Action<(long Sentence, int Speaker)>? SpeakerFound;
     /// <summary>SoundProblem or TranslationProblem has just begun.</summary>
     event Action<string>? Problem;
     /// <summary>What is wrong with the sound source right now, or null.</summary>
@@ -49,6 +52,7 @@ public sealed class EngineParts : IEngineParts
 {
     private static readonly string LlamaFolder = Path.Combine(AppContext.BaseDirectory, "llama");
     private static readonly string VadFile = Path.Combine(AppContext.BaseDirectory, "assets", "silero_vad.onnx");
+    private static readonly string VoiceFile = Path.Combine(AppContext.BaseDirectory, "assets", "voice-prints.onnx");
     private readonly CardCheck _card = new(() => LlamaTranslator.HasUsableGpu(LlamaFolder));
 
     public bool HasGpu => _card.IsThere;
@@ -115,6 +119,7 @@ public sealed class EngineParts : IEngineParts
     {
         private readonly LoopbackSource _source;
         private readonly SileroVad _vad = new(VadFile);
+        private readonly SpeakerListener? _speakers;
         private readonly SubtitlePipeline _pipeline;
 
         public LiveRun(EngineWish wish, EnginePlan plan, ISpeechEngine speech, ITranslator? translator)
@@ -124,13 +129,17 @@ public sealed class EngineParts : IEngineParts
             segmenter.DecodeFailed += e => Log.Error("A stretch of speech could not be read", e);
             _source.Faulted += text => SoundProblem = text;     // before the pipeline passes it on
             _source.Recovered += () => { SoundProblem = null; ProblemEnded?.Invoke(); };
-            _pipeline = new SubtitlePipeline(_source, segmenter, translator, new PipelineOptions { From = plan.From, To = plan.To, Pace = wish.Pace });
+            if (wish.Speakers) _speakers = new SpeakerListener(() => new VoicePrints(VoiceFile));
+            if (_speakers is not null) _speakers.Failed += e => Log.Error("The speakers cannot be told apart", e);
+            _pipeline = new SubtitlePipeline(_source, segmenter, translator, new PipelineOptions { From = plan.From, To = plan.To, Pace = wish.Pace }, _speakers);
             _pipeline.LineChanged += line => LineChanged?.Invoke(line);
+            _pipeline.SpeakerFound += found => SpeakerFound?.Invoke(found);
             _pipeline.Problem += text => Problem?.Invoke(text);
             _pipeline.TranslationIsBack += () => ProblemEnded?.Invoke();
         }
 
         public event Action<SubtitleLine>? LineChanged;
+        public event Action<(long Sentence, int Speaker)>? SpeakerFound;
         public event Action<string>? Problem;
         public string? SoundProblem { get; private set; }
         public string? TranslationProblem => _pipeline.TranslationTrouble;
@@ -141,6 +150,7 @@ public sealed class EngineParts : IEngineParts
         public async ValueTask DisposeAsync()
         {
             await _pipeline.DisposeAsync();
+            _speakers?.Dispose();
             await _source.DisposeAsync();
             _vad.Dispose();
         }

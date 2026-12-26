@@ -21,6 +21,7 @@
         </Grid.ColumnDefinitions>
         <TextBlock Text="{Binding When}" Style="{StaticResource Quiet}" FontFamily="{StaticResource TextFont}" Typography.NumeralAlignment="Tabular"
                    Opacity="0.6" Margin="0,2,0,0" />
+        <Border Background="{Binding Mark}" ToolTip="{Binding SpeakerName}" Width="3" CornerRadius="1.5" HorizontalAlignment="Right" Margin="0,2,10,2" />
         <StackPanel Grid.Column="1" MaxWidth="820" HorizontalAlignment="Left">
           <TextBlock x:Name="Original" Text="{Binding Original}" TextWrapping="Wrap" FontSize="13" LineHeight="18" Margin="0,0,0,2"
                      Opacity="0.72" />

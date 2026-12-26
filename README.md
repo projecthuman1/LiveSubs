@@ -42,9 +42,14 @@ With a dark box or without one. Show only the translation, or <b>the original la
 </tr>
 </table>
 
+### See who is speaking
+
+Everybody who speaks gets <b>a colour of their own</b>, like in the picture at the top. LiveSubs tells people apart by their voice.
+It does not know who they are, needs hardly anything of your PC for it, and you can switch it off.
+
 ### Read it again later
 
-What was said is saved in the history. You can search it and save it as text, as a subtitle file (.srt) or as a table (.csv).
+What was said is saved in the history, with a mark in the colour of who said it. You can search it and save it as text, as a subtitle file (.srt) or as a table (.csv).
 
 <p align="center">
 <picture>
@@ -108,7 +113,8 @@ These keys work everywhere. You can change them in the settings.
 
 ## Your privacy
 
-- The sound is worked on in memory, on your PC. It is never saved and never sent anywhere.
+- The sound is worked on in memory, on your PC. It is never saved and never sent anywhere. What makes a voice recognisable is
+  forgotten when you press Stop; the history only has a number, like "Speaker 2".
 - The history is a file on your PC, in `%LOCALAPPDATA%\LiveSubs`. You can delete one session or everything, or turn it off.
 - LiveSubs goes online only to download the speech and translation files, from Hugging Face and Mozilla, and to look for a new
   version on GitHub once a day, which you can turn off. No accounts, no statistics.
@@ -119,6 +125,9 @@ These keys work everywhere. You can change them in the settings.
   the text can change. This is normal, above all with German, where the verb often comes last.
 - When people speak quickly, the sentence before moves up one place and stays there a moment longer, so you can finish reading it.
 - Every sentence is translated on its own. A word like "it" or "she" can come out wrong when it points to the sentence before.
+- The colours are right most of the time, not always. A new person can have somebody else's colour for a moment, very short words
+  are guessed, and when two people share a sentence it has one colour. There are up to eight colours; after that they are used again.
+  Each time you press Start, LiveSubs begins to tell people apart anew, so somebody can get another colour than before.
 - It makes mistakes, mostly with loud music, several people at once, strong dialect and names. Please do not rely on it when
   it really matters.
 - Songs can turn into subtitles too.
@@ -156,7 +165,7 @@ How it works inside is described in [docs/DESIGN.md](docs/DESIGN.md).
 ## Thanks
 
 The idea comes from [VRCT](https://github.com/misyaguziya/VRCT), a translator for VRChat. LiveSubs is written from scratch, and it
-stands on a lot of other free work: Parakeet by NVIDIA and Moondream, sherpa-onnx, Whisper, Hy-MT3 by Tencent, llama.cpp,
+stands on a lot of other free work: Parakeet by NVIDIA and Moondream, sherpa-onnx, WeSpeaker, Whisper, Hy-MT3 by Tencent, llama.cpp,
 Firefox Translations by Mozilla and more. All of them, with their licences, are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 LiveSubs itself is under the [MIT License](LICENSE).

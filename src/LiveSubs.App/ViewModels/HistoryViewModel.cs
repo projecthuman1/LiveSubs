@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text;
+using LiveSubs.App.Overlay;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LiveSubs.Core;
 using LiveSubs.Engines.Storage;
@@ -22,6 +23,8 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     private readonly IHistoryStore _history;
     private readonly Func<long?> _currentSession;
+    private readonly Func<SpeakerColours>? _colours;
+    private SpeakerColours? _marked;    // the colours the rows have now
     private readonly SessionItem _nowItem = new("Now", "What is being said", null);
     private int _loading;
 
@@ -37,9 +40,11 @@ public sealed partial class HistoryViewModel : ObservableObject
     /// <summary>Copy all, export and delete make sense for a whole session, not for search results.</summary>
     [ObservableProperty] private bool _canUseAll;
 
-    public HistoryViewModel(IHistoryStore history, Func<long?> currentSession)
+    /// <param name="colours">The colours of the speakers on the screen; the usual ones when not given.</param>
+    public HistoryViewModel(IHistoryStore history, Func<long?> currentSession, Func<SpeakerColours>? colours = null)
     {
-        (_history, _currentSession) = (history, currentSession);
+        (_history, _currentSession, _colours) = (history, currentSession, colours);
+        _marked = colours?.Invoke();
         _sessions = [_nowItem];
         _selected = _nowItem;
         _rows = Now;
@@ -64,17 +69,30 @@ public sealed partial class HistoryViewModel : ObservableObject
         {
             if (row is not null) Now.Remove(row);   // it was not speech after all
         }
-        else if (row is null) Now.Add(HistoryRow.Live(line));
-        else (row.Original, row.Translation) = (line.Original, line.Translation);
+        else if (row is null) Now.Add(HistoryRow.Live(line, _colours));
+        else (row.Original, row.Translation, row.Speaker) = (line.Original, line.Translation, line.Speaker);
         if (IsNow) UpdateNow();
     }
 
     public void OnFinished(SubtitleLine line, HistoryLine saved)
     {
         var row = FindOpen(line.SentenceId);
-        if (row is null) Now.Add(row = HistoryRow.Live(line));
+        if (row is null) Now.Add(row = HistoryRow.Live(line, _colours));
         row.Finish(saved);
         if (IsNow) UpdateNow();
+    }
+
+    /// <summary>It became known who said it. Always one of the newest lines.</summary>
+    public void OnCorrected(HistoryLine line) => Now.LastOrDefault(r => r.Saved?.Id == line.Id)?.Finish(line);
+
+    /// <summary>Settings were changed, perhaps the colours of the subtitles. The marks follow.</summary>
+    public void OnSettings()
+    {
+        var colours = _colours?.Invoke();
+        if (colours == _marked) return;
+        _marked = colours;
+        foreach (var row in Now) row.OnColoursChanged();
+        if (!IsNow) foreach (var row in Rows) row.OnColoursChanged();
     }
 
     /// <summary>Open sentences are always among the last few.</summary>
@@ -145,7 +163,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         {
             var page = await _history.SearchAsync(query, query.Length > 0 ? null : info!.Id, skip, Page);
             if (ticket != _loading) return;
-            rows.AddRange(page.Select(l => HistoryRow.Past(l, withDate: query.Length > 0)));
+            rows.AddRange(page.Select(l => HistoryRow.Past(l, withDate: query.Length > 0, _colours)));
             if (page.Count < Page) break;
         }
 

@@ -27,7 +27,7 @@ public sealed class SubtitleView : FrameworkElement
     private double _liveHeight;
     private Dictionary<long, bool> _atEdge = [];                    // of every sentence on screen; the others are centred
     private double _pixels = 1;
-    private Dictionary<(string Text, bool Original), Line> _cache = [];
+    private Dictionary<(string Text, bool Original, Color Color), Line> _cache = [];
     private List<Row> _rows = [];
     private IReadOnlyList<string> _originalLines = [];
     private Dictionary<long, IReadOnlyList<string>> _translationLines = [];     // of every sentence on screen
@@ -86,13 +86,13 @@ public sealed class SubtitleView : FrameworkElement
         var drawn = _translationLines;
         _translationLines = [];
         var lines = Translation(_frame.Id, _frame.Translation, _frame.Growing);
-        foreach (var text in lines.Reverse()) Add(text, false, _frame.Id);
+        foreach (var text in lines.Reverse()) Add(text, false, _frame.Id, _frame.Speaker);
         if (lines.Count == 0) bottom -= height;         // keep the place free, or the original hops up when the translation comes
         _originalLines = Break(_frame.Original, true, 1, _originalLines);
         if (style.ShowOriginal)
         {
             height = Snap(style.LineHeight(true));
-            foreach (var text in _originalLines) Add(text, true, _frame.Id);
+            foreach (var text in _originalLines) Add(text, true, _frame.Id, _frame.Speaker);
         }
 
         // Earlier sentences may be pushed up by the live one but never come down again: somebody is reading them.
@@ -101,7 +101,7 @@ public sealed class SubtitleView : FrameworkElement
         height = Snap(style.LineHeight(false));
         if (_earlierRoom)
             foreach (var sentence in _frame.Earlier.Reverse())
-                foreach (var text in Translation(sentence.Id, sentence.Text, false).Reverse()) Add(text, false, sentence.Id, earlier: true);
+                foreach (var text in Translation(sentence.Id, sentence.Text, false).Reverse()) Add(text, false, sentence.Id, sentence.Speaker, earlier: true);
         InvalidateVisual();
 
         IReadOnlyList<string> Translation(long id, string text, bool growing)
@@ -114,10 +114,11 @@ public sealed class SubtitleView : FrameworkElement
             return _translationLines[id] = broken;
         }
 
-        void Add(string text, bool original, long id, bool earlier = false)
+        void Add(string text, bool original, long id, int speaker, bool earlier = false)
         {
-            if (!old.TryGetValue((text, original), out var line)) line = Build(text, original);
-            _cache[(text, original)] = line;
+            var color = style.ColorOf(original, speaker);
+            if (!old.TryGetValue((text, original, color), out var line)) line = Build(text, original, color);
+            _cache[(text, original, color)] = line;
             bottom -= height;
             double free = _maxTextWidth - line.Width;
             double x = !_atEdge[id] ? free / 2 : line.RightToLeft ? free : 0;
@@ -128,16 +129,16 @@ public sealed class SubtitleView : FrameworkElement
     private IReadOnlyList<string> Break(string text, bool original, int maxLines, IReadOnlyList<string> drawn)
     {
         if (text.Length == 0) return [];
-        double Measure(string t) => Format(t, original).Width;
+        double Measure(string t) => Format(t, original, Colors.White).Width;
         return WholeWords.Keep(text, LineBreaker.Break(text, Measure, _maxTextWidth, maxLines, drawn), Measure, _maxTextWidth);
     }
 
-    private FormattedText Format(string text, bool original)
+    private FormattedText Format(string text, bool original, Color color)
     {
         var style = _style!;
         var weight = style.Look == SubtitleLook.Movie ? FontWeights.SemiBold : FontWeights.Normal;
         var face = new Typeface(new FontFamily(style.FontFamily), FontStyles.Normal, weight, FontStretches.Normal);
-        var brush = new SolidColorBrush(original ? style.OriginalColor : style.TextColor);
+        var brush = new SolidColorBrush(color);
         brush.Freeze();
         // Digits stay as the translator wrote them; by default WPF swaps them for Arabic or Indian ones.
         var digits = new NumberSubstitution(NumberCultureSource.Text, null, NumberSubstitutionMethod.European);
@@ -146,10 +147,10 @@ public sealed class SubtitleView : FrameworkElement
     }
 
     /// <summary>The line drawn at (0,0), without its box.</summary>
-    private Line Build(string text, bool original)
+    private Line Build(string text, bool original, Color color)
     {
         var style = _style!;
-        var ft = Format(text, original);
+        var ft = Format(text, original, color);
         bool rtl = ft.FlowDirection == FlowDirection.RightToLeft;
         // Right-to-left text is placed by its right edge.
         var origin = new Point(rtl ? ft.Width : 0, Snap(style.Baseline(original)) - ft.Baseline);

@@ -19,11 +19,17 @@ static class SpeechTestData
     public static readonly string Parakeet = Path.Combine(TestFiles.Models, "parakeet-ultra");
     public static readonly string WhisperFile = Path.Combine(TestFiles.Models, @"whisper-turbo\ggml-large-v3-turbo-q5_0.bin");
     public static readonly string Vad = Path.Combine(TestFiles.Native, @"assets\silero_vad.onnx");
+    public static readonly string Voices = Path.Combine(TestFiles.Native, @"assets\voice-prints.onnx");
     public static readonly string Fleurs = TestFiles.Clips;
 
     /// <summary>German clips with their text.</summary>
     public static IEnumerable<(float[] Samples, string Text)> Clips(int count) =>
         File.ReadLines(Fleurs + @"\de_dev.tsv").Select(l => l.Split('\t')).Take(count).Select(r => (Wav(Fleurs + @"\dev\" + r[1]), r[2]));
+
+    /// <summary>The same sentence, read by two people.</summary>
+    public static IEnumerable<(float[] One, float[] Other)> TwoReaders(int count) =>
+        File.ReadLines(Fleurs + @"\de_dev.tsv").Select(l => l.Split('\t')).GroupBy(r => r[0]).Select(g => g.Select(r => Fleurs + @"\dev\" + r[1]).ToList())
+            .Where(files => files.Count > 1).Take(count).Select(files => (Wav(files[0]), Wav(files[1])));
 
     static float[] Wav(string path)
     {

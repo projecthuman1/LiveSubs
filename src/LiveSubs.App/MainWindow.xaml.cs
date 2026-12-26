@@ -26,9 +26,11 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         DataContext = _main = new MainViewModel(shell);
-        History.DataContext = _history = new HistoryViewModel(shell.History, () => shell.Host.SessionId);
+        History.DataContext = _history = new HistoryViewModel(shell.History, () => shell.Host.SessionId, () => SubtitleStyle.ColoursOf(shell.Settings));
         shell.LineChanged += _history.OnLine;
         shell.LineFinished += OnFinished;
+        shell.LineCorrected += _history.OnCorrected;
+        shell.SettingsChanged += _history.OnSettings;
         shell.StateChanged += OnState;
         _main.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(MainViewModel.IsRunning) or "") ShowStartButton(); };
         shell.Updates.Confirm = update => AskWindow.Ask(this, $"Update to version {update.Version}?",

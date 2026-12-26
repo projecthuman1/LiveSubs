@@ -146,6 +146,9 @@
         <c:SettingRow Title="Colour of the original">
           <ListBox Style="{StaticResource Colours}" ItemsSource="{Binding OriginalColours}" SelectedValue="{Binding OriginalColour}" AutomationProperties.Name="Colour of the original" />
         </c:SettingRow>
+        <c:SettingRow Title="A colour for each speaker" Details="The first person who talks has the colour of the translation, everyone else gets another one">
+          <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SpeakerColours}" AutomationProperties.Name="A colour for each speaker" />
+        </c:SettingRow>
         <c:SettingRow Title="Pace" Details="How soon words appear">
           <c:SearchPicker Width="296" Label="Pace" HasSearch="False" Items="{Binding Paces}" SelectedKey="{Binding Pace}" />
         </c:SettingRow>

@@ -28,6 +28,7 @@ public sealed class AppSettings
     public string FontFamily { get; set; } = "Segoe UI";
     public string TextColor { get; set; } = "#FFFFFF";
     public string OriginalColor { get; set; } = "#D0D0D0";
+    public bool SpeakerColors { get; set; } = true;     // everybody who speaks gets a colour, the first one TextColor
     public bool HideFromRecordings { get; set; }
 
     // Position: monitor name plus fractions of that monitor, so it survives resolution changes.

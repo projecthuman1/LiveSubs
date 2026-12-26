@@ -37,6 +37,33 @@ public class PresenterTests
     }
 
     [Fact]
+    public void Who_speaks_goes_along_and_is_nothing_new_to_read()
+    {
+        SubtitleLine Line(long id, string text, int speaker, bool final) => new(id, ++_revision, text, text.ToUpperInvariant(), final, default, default) { Speaker = speaker };
+        _presenter.Push(Line(1, "eins", 0, false));
+        Assert.Equal(0, After(0).Speaker);
+        _presenter.Push(Line(1, "eins zwei " + new string('a', 40), 2, true));
+        Assert.Equal(2, After(0).Speaker);
+        _presenter.Push(Line(2, "drei", 1, false));
+        var frame = After(1);
+        Assert.Equal((1, 2), (frame.Speaker, frame.Earlier.Single().Speaker));
+        _presenter.SetSpeaker(1, 3);        // known after the final line
+        frame = After(0);
+        Assert.Equal((1, 3), (frame.Speaker, frame.Earlier.Single().Speaker));
+        _presenter.Push(Line(2, "drei", 1, true));
+        After(3);
+        Assert.False(After(3).Visible);
+        _presenter.SetSpeaker(2, 1);        // gone already
+
+        _presenter.Push(Line(3, "vier", 1, true));
+        Assert.Equal(1, After(0).Speaker);
+        After(2.4);
+        _presenter.SetSpeaker(3, 2);
+        Assert.Equal(2, After(0).Speaker);
+        Assert.False(After(0.2).Visible);
+    }
+
+    [Fact]
     public void Long_final_gets_reading_time_when_nothing_waits()
     {
         Push(1, "x", new string('a', 60), true);

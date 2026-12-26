@@ -6,7 +6,8 @@ namespace LiveSubs.Core.Pipeline;
 
 /// <summary>Decides what to translate next and which lines to send out. No threads and no clock of its own: the pipeline
 /// calls it from one thread and carries out the jobs, one at a time.</summary>
-internal sealed class TranslationPlanner(PipelineOptions options, Action<SubtitleLine> emit, Action<string> problem, Action? isBack = null)
+internal sealed class TranslationPlanner(PipelineOptions options, Action<SubtitleLine> emit, Action<string> problem, Action? isBack = null,
+    Action<long, int>? lateSpeaker = null)
 {
     internal const string TranslationProblem = "Translation is not working right now. The original text is still shown.";
     private const int GoodFinalsToRecover = 5;
@@ -27,6 +28,7 @@ internal sealed class TranslationPlanner(PipelineOptions options, Action<Subtitl
         public TimeSpan? AskedAt;
         public string TranslatedText = "";  // newest text with a translation, and that whole translation
         public string Translation = "";
+        public int Speaker;
     }
 
     internal sealed record Job(Sentence Sentence, TranslationRequest Request);
@@ -63,6 +65,20 @@ internal sealed class TranslationPlanner(PipelineOptions options, Action<Subtitl
         if (update.IsFinal) Finish(s, changed);
         else if (changed) Send(s, options.SameLanguage ? text : s.Shown, isFinal: false);
         else if (s.Settled && s.TranslatedText == text) Show(s, s.Translation);
+    }
+
+    /// <summary>Somebody found out who is speaking. That never holds up a line, so it can come after the final one.</summary>
+    public void Speaker(long sentence, int speaker)
+    {
+        var s = _open?.Id == sentence ? _open : _finals.FirstOrDefault(f => f.Id == sentence);
+        if (s is null)
+        {
+            if (_finished.Contains(sentence)) lateSpeaker?.Invoke(sentence, speaker);
+            return;
+        }
+        if (s.Speaker == speaker) return;
+        s.Speaker = speaker;
+        if (s.LinesSent > 0) Send(s, options.SameLanguage ? s.Text : s.Shown, isFinal: false);
     }
 
     /// <summary>No more captions will come: what is still open is finished as it stands.</summary>
@@ -193,5 +209,5 @@ internal sealed class TranslationPlanner(PipelineOptions options, Action<Subtitl
     }
 
     private void Send(Sentence s, string translation, bool isFinal) =>
-        emit(new SubtitleLine(s.Id, ++s.LinesSent, s.Text, translation, isFinal, s.Start, s.End));
+        emit(new SubtitleLine(s.Id, ++s.LinesSent, s.Text, translation, isFinal, s.Start, s.End) { Speaker = s.Speaker });
 }

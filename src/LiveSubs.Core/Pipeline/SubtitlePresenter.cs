@@ -29,7 +29,11 @@ public sealed class PresenterOptions
 }
 
 /// <summary>A sentence that made way for the next one but can still be read.</summary>
-public sealed record EarlierSentence(long Id, string Text);
+public sealed record EarlierSentence(long Id, string Text)
+{
+    /// <summary>As in SubtitleLine.</summary>
+    public int Speaker { get; init; }
+}
 
 /// <summary>What to draw. Original is empty when it is the same as Translation (no translation needed). Growing: more of the
 /// sentence will come, so its left edge should stay in place.</summary>
@@ -38,6 +42,8 @@ public sealed record PresenterFrame(string Original, string Translation, bool Vi
     public static PresenterFrame Hidden { get; } = new("", "", false, false);
     /// <summary>Which sentence Original and Translation belong to. The later parts of a long sentence have ids below zero.</summary>
     public long Id { get; init; }
+    /// <summary>Who says it, as in SubtitleLine.</summary>
+    public int Speaker { get; init; }
     /// <summary>Goes above the rest, the oldest first.</summary>
     public IReadOnlyList<EarlierSentence> Earlier { get; init; } = [];
 }
@@ -93,6 +99,9 @@ public sealed class SubtitlePresenter(PresenterOptions options, Func<TimeSpan> c
             if (Line.IsFinal != before.IsFinal || Line.Original != before.Original || Line.Translation != before.Translation) (News, Asleep) = (now, false);
         }
 
+        /// <summary>No news: there is nothing new to read.</summary>
+        public void SetSpeaker(int speaker) => (_sentence, Line) = (_sentence with { Speaker = speaker }, Line with { Speaker = speaker });
+
         /// <summary>Keeps this many words. The others become an item of their own.</summary>
         public Item Split(int words, TimeSpan now)
         {
@@ -141,6 +150,13 @@ public sealed class SubtitlePresenter(PresenterOptions options, Func<TimeSpan> c
         }
     }
 
+    /// <summary>The speaker of a sentence became known after its last line.</summary>
+    public void SetSpeaker(long sentence, int speaker)
+    {
+        lock (_lock)
+            foreach (var item in _earlier.Concat(_items).Where(i => i.Line.SentenceId == sentence)) item.SetSpeaker(speaker);
+    }
+
     /// <summary>Forgets everything. Call it when a new pipeline starts: sentence ids begin again.</summary>
     public void Clear()
     {
@@ -161,11 +177,12 @@ public sealed class SubtitlePresenter(PresenterOptions options, Func<TimeSpan> c
                 if (!Advance(_items[0], now)) break;
             }
 
-            var earlier = _earlier.Where(i => i.Lines > 0).Select(i => new EarlierSentence(i.Id, i.Text)).ToArray();
+            var earlier = _earlier.Where(i => i.Lines > 0).Select(i => new EarlierSentence(i.Id, i.Text) { Speaker = i.Line.Speaker }).ToArray();
             if (_items.Count > 0 && _items[0] is var live && HasText(live) && !IsStale(live, now))
             {
                 string original = live.Line.Original == live.Line.Translation ? "" : live.Line.Original;
-                return new PresenterFrame(original, live.Line.Translation, true, !live.Line.IsFinal || !live.IsLast) { Id = live.Id, Earlier = earlier };
+                return new PresenterFrame(original, live.Line.Translation, true, !live.Line.IsFinal || !live.IsLast)
+                    { Id = live.Id, Speaker = live.Line.Speaker, Earlier = earlier };
             }
             return earlier.Length == 0 ? PresenterFrame.Hidden : new PresenterFrame("", "", true, false) { Earlier = earlier };
         }
