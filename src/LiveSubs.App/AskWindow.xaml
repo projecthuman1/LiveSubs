@@ -1,0 +1,14 @@
+<Window x:Class="LiveSubs.App.AskWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LiveSubs" Width="420" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource TextFont}">
+  <StackPanel Margin="24,16,24,24">
+    <TextBlock x:Name="Question" Style="{StaticResource PageTitle}" FontSize="20" TextWrapping="Wrap" />
+    <TextBlock x:Name="Details" Style="{StaticResource Body}" Margin="0,10,0,24" />
+    <UniformGrid Columns="2">
+      <Button x:Name="Yes" Click="Yes_Click" MinHeight="32" Margin="0,0,4,0" HorizontalAlignment="Stretch" Style="{DynamicResource AccentButtonStyle}" />
+      <Button Content="Cancel" IsCancel="True" IsDefault="True" MinHeight="32" Margin="4,0,0,0" HorizontalAlignment="Stretch" />
+    </UniformGrid>
+  </StackPanel>
+</Window>

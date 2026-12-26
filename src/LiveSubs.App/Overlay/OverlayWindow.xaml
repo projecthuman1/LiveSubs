@@ -1,0 +1,26 @@
+<Window x:Class="LiveSubs.App.Overlay.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:o="clr-namespace:LiveSubs.App.Overlay"
+        Title="LiveSubs subtitles" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" Focusable="False" WindowStartupLocation="Manual">
+  <Canvas>
+    <Grid x:Name="AreaBox">
+      <Grid x:Name="Frame">
+        <!-- The faint fill lets the user grab the subtitles anywhere: fully clear pixels do not get clicks. -->
+        <Border CornerRadius="10" Background="#30000000" BorderBrush="#70000000" BorderThickness="3" />
+        <Border x:Name="Grab" Margin="1" CornerRadius="9" Background="#01FFFFFF" BorderBrush="#D9FFFFFF" BorderThickness="1" Cursor="SizeAll" />
+      </Grid>
+      <o:SubtitleView x:Name="View" IsHitTestVisible="False" Opacity="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+      <Grid x:Name="Handles">
+        <Border x:Name="LeftHandle" HorizontalAlignment="Left" Width="24" Background="#01FFFFFF" Cursor="SizeWE" ToolTip="Drag to change the width">
+          <Border Width="6" Height="40" CornerRadius="3" Background="White" BorderBrush="#80000000" BorderThickness="1" HorizontalAlignment="Left" Margin="6,0,0,0" />
+        </Border>
+        <Border x:Name="RightHandle" HorizontalAlignment="Right" Width="24" Background="#01FFFFFF" Cursor="SizeWE" ToolTip="Drag to change the width">
+          <Border Width="6" Height="40" CornerRadius="3" Background="White" BorderBrush="#80000000" BorderThickness="1" HorizontalAlignment="Right" Margin="0,0,6,0" />
+        </Border>
+      </Grid>
+    </Grid>
+    <o:OverlayBar x:Name="Bar" />
+  </Canvas>
+</Window>

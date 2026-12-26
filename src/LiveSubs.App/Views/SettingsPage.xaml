@@ -1,0 +1,241 @@
+<UserControl x:Class="LiveSubs.App.Views.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:LiveSubs.App.Controls"
+             xmlns:vm="clr-namespace:LiveSubs.App.ViewModels"
+             Focusable="False">
+  <UserControl.Resources>
+    <Style TargetType="c:SettingRow">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="c:SettingRow">
+            <Border Style="{StaticResource Card}" CornerRadius="6" Padding="18,12" Margin="0,0,0,4" MinHeight="64">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
+                  <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource Body}" />
+                  <TextBlock x:Name="Details" Text="{TemplateBinding Details}" Style="{StaticResource Quiet}" Margin="0,2,0,0" />
+                </StackPanel>
+                <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Details" Value=""><Setter TargetName="Details" Property="Visibility" Value="Collapsed" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}"><Setter Property="Margin" Value="2,28,0,10" /></Style>
+    <Style x:Key="Value" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+      <Setter Property="Width" Value="56" /><Setter Property="TextAlignment" Value="Right" /><Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Opacity" Value="0.72" />
+    </Style>
+    <Style x:Key="Warning" TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    </Style>
+
+    <!-- A picture of the look, to click on -->
+    <Style x:Key="LookTile" TargetType="RadioButton">
+      <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <StackPanel Background="Transparent">
+              <Border x:Name="Ring" CornerRadius="8" BorderThickness="2" BorderBrush="Transparent" Padding="2">
+                <Border Width="208" Height="92" CornerRadius="5">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
+                      <GradientStop Color="#5E7B94" Offset="0" /><GradientStop Color="#8C7A6B" Offset="0.6" /><GradientStop Color="#3E3A3D" Offset="1" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <ContentPresenter VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12" />
+                </Border>
+              </Border>
+              <TextBlock Text="{TemplateBinding AutomationProperties.Name}" Style="{StaticResource Body}" HorizontalAlignment="Center" Margin="0,5,0,0" />
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDisabledBrush}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="ColourItem" TargetType="ListBoxItem">
+      <Setter Property="ToolTip" Value="{Binding Name}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+      <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Ring" Width="32" Height="32" CornerRadius="16" BorderThickness="2" BorderBrush="Transparent" Background="Transparent" Margin="2,0">
+              <Ellipse Margin="2" Fill="{Binding Hex}" Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="1" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDisabledBrush}" /></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Colours" TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0" />
+      <Setter Property="SelectedValuePath" Value="Hex" /><Setter Property="ItemContainerStyle" Value="{StaticResource ColourItem}" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" /><Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Side" TargetType="Button" BasedOn="{StaticResource SubtleButton}" />
+  </UserControl.Resources>
+
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,6,24,10">
+      <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" Click="Back_Click" ToolTip="Back (Esc)" AutomationProperties.Name="Back" />
+      <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+    </StackPanel>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel MaxWidth="860" Margin="24,0,24,32">
+
+        <TextBlock Text="Subtitles" Style="{StaticResource Section}" Margin="2,6,0,2" />
+        <TextBlock Text="Changes show right away on the subtitles on your screen." Style="{StaticResource Quiet}" Margin="2,0,0,10" />
+        <c:SettingRow Title="Look">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Style="{StaticResource LookTile}" IsChecked="{Binding IsYouTube}" GroupName="Look" AutomationProperties.Name="Like YouTube">
+              <Border Background="#BF080808" CornerRadius="3" Padding="8,2,8,3"><TextBlock Text="Welcome to the show" Foreground="White" FontSize="13" /></Border>
+            </RadioButton>
+            <RadioButton Style="{StaticResource LookTile}" IsChecked="{Binding IsMovie}" GroupName="Look" AutomationProperties.Name="Like a film" Margin="14,0,0,0">
+              <TextBlock Text="Welcome to the show" Foreground="White" FontSize="15" FontWeight="SemiBold">
+                <TextBlock.Effect><DropShadowEffect ShadowDepth="0" BlurRadius="3" Color="Black" Opacity="1" RenderingBias="Quality" /></TextBlock.Effect>
+              </TextBlock>
+            </RadioButton>
+          </StackPanel>
+        </c:SettingRow>
+        <c:SettingRow Title="Text size">
+          <StackPanel Orientation="Horizontal">
+            <Slider Width="240" Minimum="2.5" Maximum="9" SmallChange="0.1" LargeChange="0.5" Value="{Binding Size}" AutomationProperties.Name="Text size" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding SizeText}" Style="{StaticResource Value}" />
+          </StackPanel>
+        </c:SettingRow>
+        <c:SettingRow Title="Width" Details="How much of the screen a line may use">
+          <StackPanel Orientation="Horizontal">
+            <Slider Width="240" Minimum="30" Maximum="95" SmallChange="1" LargeChange="5" Value="{Binding Width}" AutomationProperties.Name="Width" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding WidthText}" Style="{StaticResource Value}" />
+          </StackPanel>
+        </c:SettingRow>
+        <c:SettingRow Title="Darkness of the box" Details="Only for the YouTube look" IsEnabled="{Binding IsYouTube}">
+          <StackPanel Orientation="Horizontal">
+            <Slider Width="240" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Box}" AutomationProperties.Name="Darkness of the box" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding BoxText}" Style="{StaticResource Value}" />
+          </StackPanel>
+        </c:SettingRow>
+        <c:SettingRow Title="Font">
+          <c:SearchPicker Width="296" Label="Font" Items="{Binding Fonts}" SelectedKey="{Binding Font}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Colour of the translation">
+          <ListBox Style="{StaticResource Colours}" ItemsSource="{Binding TextColours}" SelectedValue="{Binding TextColour}" AutomationProperties.Name="Colour of the translation" />
+        </c:SettingRow>
+        <c:SettingRow Title="Colour of the original">
+          <ListBox Style="{StaticResource Colours}" ItemsSource="{Binding OriginalColours}" SelectedValue="{Binding OriginalColour}" AutomationProperties.Name="Colour of the original" />
+        </c:SettingRow>
+        <c:SettingRow Title="Pace" Details="How soon words appear">
+          <c:SearchPicker Width="296" Label="Pace" HasSearch="False" Items="{Binding Paces}" SelectedKey="{Binding Pace}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Place on the screen" Details="Drag the subtitles to move them, when they are not locked">
+          <Button Content="Back to the bottom" MinHeight="34" MinWidth="180" Click="ResetPlace_Click" />
+        </c:SettingRow>
+        <c:SettingRow Title="Hide from recordings" Details="Recordings, screenshots and screen sharing do not show the subtitles">
+          <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HideFromRecordings}" AutomationProperties.Name="Hide from recordings" />
+        </c:SettingRow>
+
+        <TextBlock Text="Shortcuts" Style="{StaticResource Section}" Margin="2,28,0,2" />
+        <TextBlock Text="They work everywhere, also while a video or game is in front. Click one, then press the new keys." Style="{StaticResource Quiet}" Margin="2,0,0,10" />
+        <c:SettingRow Title="Start or stop">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding StartKeysProblem}" Style="{StaticResource Warning}" />
+            <c:HotkeyBox x:Name="StartKeys" Label="Start or stop" Keys="{Binding StartKeys}" Recording="Keys_Recording" />
+          </StackPanel>
+        </c:SettingRow>
+        <c:SettingRow Title="Lock or unlock the subtitles">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding LockKeysProblem}" Style="{StaticResource Warning}" />
+            <c:HotkeyBox Label="Lock or unlock the subtitles" Keys="{Binding LockKeys}" Recording="Keys_Recording" />
+          </StackPanel>
+        </c:SettingRow>
+        <c:SettingRow Title="Show or hide the subtitles">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding ShowKeysProblem}" Style="{StaticResource Warning}" />
+            <c:HotkeyBox Label="Show or hide the subtitles" Keys="{Binding ShowKeys}" Recording="Keys_Recording" />
+          </StackPanel>
+        </c:SettingRow>
+
+        <TextBlock Text="Translation" Style="{StaticResource Section}" />
+        <c:SettingRow Title="Where the translation runs" Details="{Binding TranslateDetails}">
+          <c:SearchPicker Width="296" Label="Where the translation runs" HasSearch="False" Items="{Binding TranslateChoices}" SelectedKey="{Binding Translate}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Speech recognition" Details="Turns what is said into text. Always runs on this PC">
+          <c:SearchPicker Width="296" Label="Speech recognition" HasSearch="False" Items="{Binding SpeechChoices}" SelectedKey="{Binding Speech}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Folder for the big files" Details="{Binding ModelFolder}">
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource Side}" Content="Open" Click="OpenModels_Click" AutomationProperties.Name="Open the folder for the big files" Margin="0,0,6,0" />
+            <Button Content="Change" MinHeight="34" MinWidth="100" Click="ChangeModels_Click" AutomationProperties.Name="Change the folder for the big files" />
+          </StackPanel>
+        </c:SettingRow>
+
+        <TextBlock Text="History and program" Style="{StaticResource Section}" />
+        <c:SettingRow Title="Save the history" Details="Keeps what was said, only on this PC. When off, it is gone after closing LiveSubs">
+          <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SaveHistory}" AutomationProperties.Name="Save the history" />
+        </c:SettingRow>
+        <c:SettingRow Title="Delete the whole history">
+          <Button Content="Delete everything" MinHeight="34" MinWidth="180" Click="DeleteAll_Click" />
+        </c:SettingRow>
+        <c:SettingRow Title="Keep running when the window is closed" Details="LiveSubs stays next to the clock. Right-click its icon to quit">
+          <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CloseToTray}" AutomationProperties.Name="Keep running when the window is closed" />
+        </c:SettingRow>
+        <c:SettingRow Title="Updates" Details="{Binding Updates.Text}">
+          <Button Content="{Binding Updates.Button}" Command="{Binding Updates.PressCommand}" IsEnabled="{Binding Updates.CanPress}" MinHeight="34" MinWidth="180"
+                  AutomationProperties.HelpText="{Binding Updates.Text}" />
+        </c:SettingRow>
+        <c:SettingRow Title="Look for updates by itself" Details="Once a day, on GitHub. Nothing is installed before you say so">
+          <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LookForUpdates}" AutomationProperties.Name="Look for updates by itself" />
+        </c:SettingRow>
+        <c:SettingRow Title="Log file" Details="Helps to find out what went wrong. It never contains what was said">
+          <Button Style="{StaticResource Side}" Content="Open" Click="OpenLog_Click" AutomationProperties.Name="Open the log file" />
+        </c:SettingRow>
+
+        <TextBlock Text="About" Style="{StaticResource Section}" />
+        <Border Style="{StaticResource Card}" CornerRadius="6" Padding="18,16">
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Image Source="/Assets/LiveSubs.ico" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" />
+              <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="LiveSubs" Style="{StaticResource Body}" FontWeight="SemiBold" FontSize="16" />
+                <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" />
+              </StackPanel>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Body}" Margin="0,14,0,0" Text="Live subtitles in your language for everything this PC plays. Free, no account, and nothing you hear or read is sent anywhere." />
+            <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,18,0,6" Text="Made possible by" />
+            <ItemsControl ItemsSource="{x:Static vm:Credits.All}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:Credit">
+                  <TextBlock Style="{StaticResource Quiet}" Margin="0,3">
+                    <Hyperlink NavigateUri="{Binding Url, Mode=OneTime}" RequestNavigate="Link_RequestNavigate" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" TextDecorations="None"><Run Text="{Binding Name, Mode=OneTime}" /></Hyperlink><LineBreak /><Run Text="{Binding Line, Mode=OneTime}" />
+                  </TextBlock>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

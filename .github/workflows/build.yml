@@ -1,0 +1,63 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore LiveSubs.sln
+
+      - name: Get the native files
+        shell: pwsh
+        run: ./tools/fetch-native.ps1
+
+      - name: Build
+        run: dotnet build LiveSubs.sln -c Release --no-restore
+
+      # Tests that need the downloaded models, a graphics card or a sound device skip themselves here. UiTests opens real windows,
+      # so it runs on a developer PC only. Without the platform, --no-build looks in bin\Release instead of bin\x64\Release.
+      - name: Test
+        shell: pwsh
+        run: |
+          dotnet test tests/LiveSubs.Tests -c Release --no-build -p:Platform=x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/LiveSubs.App.Tests -c Release --no-build -p:Platform=x64 --filter "FullyQualifiedName!~UiTests"
+
+      # The installer carries Microsoft's C++ runtime, and it must be newer than the one that comes with the runner.
+      - name: Newest C++ runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://aka.ms/vc14/vc_redist.x64.exe -OutFile vc_redist.x64.exe
+          if ((Get-AuthenticodeSignature vc_redist.x64.exe).Status -ne 'Valid') { throw 'vc_redist.x64.exe is not signed correctly' }
+          $setup = Start-Process ./vc_redist.x64.exe '/install /quiet /norestart' -Wait -PassThru
+          if ($setup.ExitCode -notin 0, 1638, 3010) { throw "vc_redist failed: $($setup.ExitCode)" }
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./installer/build.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LiveSubs-Setup
+          path: dist/*.exe
+          if-no-files-found: error

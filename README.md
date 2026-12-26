@@ -1,0 +1,107 @@
+# LiveSubs
+
+Live translated subtitles for anything that plays on your Windows PC.
+
+A German video without subtitles? A stream, a film, a podcast, a call? LiveSubs listens to the sound of your PC, writes down
+what is said, translates it and shows it on top of everything, like the subtitles you know from YouTube or films.
+
+It is free, needs no account, and all the work is done on your own PC.
+
+## What it can do
+
+- **Subtitles on your screen** that you can move, make bigger or smaller, and give a YouTube or a film look.
+- **The original language too**, if you want it, with the translation under it.
+- **Lock the subtitles** so they stay where they are and mouse clicks go through to the video or game behind them.
+- **Read it again later.** What was said is saved in the history. You can search it and save it as text, as a subtitle
+  file (.srt) or as a table (.csv).
+- **Choose what to listen to**: everything, only one program, or only one speaker or headset.
+
+## What you need
+
+- Windows 11, 64-bit.
+- An internet connection the first time, to download the files for speech and translation. That can be about 2 GB, so have
+  some more space than that free. After that it works offline.
+- A reasonably modern processor.
+- For the best translation, a graphics card (or built-in graphics) with about 2.5 GB of free memory. Without it, LiveSubs uses a
+  smaller translator on the processor. Then you have to choose the spoken language yourself (**Automatic** does not work), and
+  only languages that Firefox can translate are available.
+
+## Install
+
+1. Download `LiveSubs-Setup-….exe` from the [Releases page](https://github.com/projecthuman1/LiveSubs/releases).
+2. Start it. You do not need to be an administrator.
+3. **Windows may warn you** with "Windows protected your PC". That is because the installer is not signed; a certificate costs
+   money every year. If you downloaded it from the page above, click **More info** and then **Run anyway**.
+4. LiveSubs asks which language you hear and which one you want to read, and downloads what it needs.
+
+### Updates
+
+Once a day LiveSubs looks for a new version. If there is one, the main window says so; press **Update**, and LiveSubs downloads it,
+closes, installs it and comes back by itself. Your settings and history stay. *Settings > Updates* looks right away, and there you
+can also turn the daily look off.
+
+To remove it, use *Settings > Apps > Installed apps* in Windows. You are asked whether the downloaded files and your saved
+subtitles should go too.
+
+## Use it
+
+1. Pick the languages under **From** and **To**.
+2. Press **Start** and play something.
+3. Drag the subtitles where you want them, then press **Lock subtitles**.
+
+These keys work everywhere. You can change them in the settings.
+
+| Keys | What they do |
+|---|---|
+| Ctrl + Shift + F9 | Lock or unlock the subtitles |
+| Ctrl + Shift + F10 | Show or hide the subtitles |
+| Ctrl + Shift + F11 | Start or stop |
+
+## Your privacy
+
+- The sound is worked on in memory, on your PC. It is never saved and never sent anywhere.
+- The history is a file on your PC, in `%LOCALAPPDATA%\LiveSubs`. You can delete one session or everything, or turn it off.
+- LiveSubs goes online only to download the speech and translation files, from Hugging Face and Mozilla, and to look for a new
+  version on GitHub once a day, which you can turn off. No accounts, no statistics.
+
+## Good to know
+
+- The subtitles come a moment after the words, because LiveSubs has to hear them first. While somebody is still speaking,
+  the text can change. This is normal, above all with German, where the verb often comes last.
+- When people speak quickly, the sentence before moves up one place and stays there a moment longer, so you can finish reading it.
+- Every sentence is translated on its own. A word like "it" or "she" can come out wrong when it points to the sentence before.
+- It makes mistakes, mostly with loud music, several people at once, strong dialect and names. Please do not rely on it when
+  it really matters.
+- Songs can turn into subtitles too.
+- **Games in "exclusive fullscreen" cover the subtitles.** Set the game to "borderless" or "windowed".
+- Some protected streams may not let other programs hear their sound. LiveSubs then hears silence.
+- The times in a saved .srt file count from the moment you pressed Start, not from the start of the video.
+
+## Build it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and, for the installer, [Inno Setup 6](https://jrsoftware.org/isdl.php)
+and the newest [Microsoft C++ runtime](https://aka.ms/vc14/vc_redist.x64.exe).
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass    # Windows runs no scripts otherwise; only for this window
+.\tools\fetch-native.ps1                    # llama.cpp and the speech detector, into third_party\
+dotnet build LiveSubs.sln
+dotnet test LiveSubs.sln
+.\installer\build.ps1                       # installer into dist\
+```
+
+Tests that need the downloaded speech and translation files, German test recordings or a graphics card are skipped when these are
+not there. The environment variable `LIVESUBS_MODELS` names the folder with the downloaded files (else a folder `LiveSubs-models`
+next to the repository is used), and `LIVESUBS_CLIPS` the one with the recordings (else `LiveSubs-clips`; German [FLEURS](https://huggingface.co/datasets/google/fleurs)
+clips in `dev\`, their text in `de_dev.tsv`). `LIVESUBS_DATA` moves settings and history to another folder, so that trying things
+out does not touch your own.
+
+How it works inside is described in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Thanks
+
+The idea comes from [VRCT](https://github.com/misyaguziya/VRCT), a translator for VRChat. LiveSubs is written from scratch, and it
+stands on a lot of other free work: Parakeet by NVIDIA and Moondream, sherpa-onnx, Whisper, Hy-MT3 by Tencent, llama.cpp,
+Firefox Translations by Mozilla and more. All of them, with their licences, are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+LiveSubs itself is under the [MIT License](LICENSE).
