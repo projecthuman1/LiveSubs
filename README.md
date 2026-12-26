@@ -1,20 +1,65 @@
+<div align="center">
+
+<img src="docs/pictures/icon.png" width="96" alt="">
+
 # LiveSubs
 
-Live translated subtitles for anything that plays on your Windows PC.
+**Live translated subtitles for anything that plays on your Windows PC**
+
+[![Newest version](https://img.shields.io/github/v/release/projecthuman1/LiveSubs?label=version&color=6246E2)](https://github.com/projecthuman1/LiveSubs/releases/latest)
+![Windows 11](https://img.shields.io/badge/Windows-11-4285FF)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-4285FF)](LICENSE)
+
+<a href="https://github.com/projecthuman1/LiveSubs/releases/latest"><img src="docs/pictures/download.png" width="280" alt="Download for Windows"></a>
+
+Free · No account · Everything is worked out on your own PC
+
+<img src="docs/pictures/live.png" width="860" alt="Two friends fish at a lake in a film. What they say in German appears as subtitles, with the English translation under it, while they speak.">
+
+</div>
 
 A German video without subtitles? A stream, a film, a podcast, a call? LiveSubs listens to the sound of your PC, writes down
 what is said, translates it and shows it on top of everything, like the subtitles you know from YouTube or films.
 
-It is free, needs no account, and all the work is done on your own PC.
-
 ## What it can do
 
-- **Subtitles on your screen** that you can move, make bigger or smaller, and give a YouTube or a film look.
-- **The original language too**, if you want it, with the translation under it.
-- **Lock the subtitles** so they stay where they are and mouse clicks go through to the video or game behind them.
-- **Read it again later.** What was said is saved in the history. You can search it and save it as text, as a subtitle
-  file (.srt) or as a table (.csv).
-- **Choose what to listen to**: everything, only one program, or only one speaker or headset.
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/pictures/move.png" alt="The subtitles while they are moved, with buttons to lock them, show the original, change the size and hide them">
+<h3>Put them where you want</h3>
+Drag the subtitles anywhere and make them bigger or smaller. Then <b>lock</b> them: they stay there, and your clicks go through to the video or game behind them.
+</td>
+<td width="50%" valign="top">
+<img src="docs/pictures/film-look.png" alt="Subtitles without a box, only the translation, like in a film">
+<h3>Like YouTube or like a film</h3>
+With a dark box or without one. Show only the translation, or <b>the original language too</b>, with the translation under it.
+</td>
+</tr>
+</table>
+
+### Read it again later
+
+What was said is saved in the history. You can search it and save it as text, as a subtitle file (.srt) or as a table (.csv).
+
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/pictures/window-dark.png">
+<img src="docs/pictures/window-light.png" width="860" alt="The LiveSubs window: the languages, Start and Stop, earlier sessions on the left and everything that was said on the right">
+</picture>
+</p>
+
+### Make them yours
+
+Look, size, width, font, colours and shortcuts: you see every change right away. And you choose what LiveSubs listens to:
+everything, only one program, or only one speaker or headset.
+
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/pictures/settings-dark.png">
+<img src="docs/pictures/settings-light.png" width="860" alt="The settings for the look, size, width, box, font and colours of the subtitles">
+</picture>
+</p>
 
 ## What you need
 
@@ -79,6 +124,9 @@ These keys work everywhere. You can change them in the settings.
 
 ## Build it yourself
 
+<details>
+<summary>For developers</summary>
+
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and, for the installer, [Inno Setup 6](https://jrsoftware.org/isdl.php)
 and the newest [Microsoft C++ runtime](https://aka.ms/vc14/vc_redist.x64.exe).
 
@@ -94,9 +142,12 @@ Tests that need the downloaded speech and translation files, German test recordi
 not there. The environment variable `LIVESUBS_MODELS` names the folder with the downloaded files (else a folder `LiveSubs-models`
 next to the repository is used), and `LIVESUBS_CLIPS` the one with the recordings (else `LiveSubs-clips`; German [FLEURS](https://huggingface.co/datasets/google/fleurs)
 clips in `dev\`, their text in `de_dev.tsv`). `LIVESUBS_DATA` moves settings and history to another folder, so that trying things
-out does not touch your own.
+out does not touch your own. The pictures on this page are made by the
+tests too, when `LIVESUBS_PAGE_PICTURES` names a folder for them.
 
 How it works inside is described in [docs/DESIGN.md](docs/DESIGN.md).
+
+</details>
 
 ## Thanks
 

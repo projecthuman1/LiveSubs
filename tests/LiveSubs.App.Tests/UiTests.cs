@@ -20,7 +20,7 @@ namespace LiveSubs.App.Tests;
 
 /// <summary>The real windows, on a desktop of their own that nobody sees. All in one test class, because WPF allows one
 /// Application per process.</summary>
-public class UiTests
+public partial class UiTests
 {
     private static readonly TaskCompletionSource<Dispatcher> Started = new();
     private static readonly ThreadStart Body = RunUi;     // a field, because Windows holds on to it
